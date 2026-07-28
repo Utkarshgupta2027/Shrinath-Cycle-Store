@@ -52,9 +52,14 @@ const Navbar = () => {
   // PWA install prompt
   useEffect(() => {
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-    if (isStandalone) { setPwaInstalled(true); return; }
+    const wasInstalled = localStorage.getItem("pwa-installed") === "true";
+    if (isStandalone || wasInstalled) { setPwaInstalled(true); return; }
     const onPrompt = (e) => { e.preventDefault(); setPwaPrompt(e); };
-    const onInstalled = () => { setPwaInstalled(true); setPwaPrompt(null); };
+    const onInstalled = () => {
+      localStorage.setItem("pwa-installed", "true");
+      setPwaInstalled(true);
+      setPwaPrompt(null);
+    };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
@@ -69,7 +74,11 @@ const Navbar = () => {
     pwaPrompt.prompt();
     try {
       const { outcome } = await pwaPrompt.userChoice;
-      if (outcome === "accepted") { setPwaInstalled(true); setPwaPrompt(null); }
+      if (outcome === "accepted") {
+        localStorage.setItem("pwa-installed", "true");
+        setPwaInstalled(true);
+        setPwaPrompt(null);
+      }
     } catch (err) {
       console.error("Install failed:", err);
     } finally {

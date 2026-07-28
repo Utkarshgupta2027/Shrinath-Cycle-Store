@@ -8,11 +8,12 @@ const InstallButton = () => {
   const [installState, setInstallState] = useState("idle"); // 'idle' | 'prompting' | 'success'
 
   useEffect(() => {
-    // 1. Check if already running in standalone (installed) mode
+    // 1. Check if already installed (standalone mode OR persisted flag)
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       navigator.standalone;
-    if (isStandalone) {
+    const wasInstalled = localStorage.getItem("pwa-installed") === "true";
+    if (isStandalone || wasInstalled) {
       setIsInstalled(true);
       return;
     }
@@ -23,8 +24,9 @@ const InstallButton = () => {
       setDeferredPrompt(e);
     };
 
-    // 3. Mark as installed when the app is installed
+    // 3. Mark as installed when the app is installed — persist so button never reappears
     const handleAppInstalled = () => {
+      localStorage.setItem("pwa-installed", "true");
       setIsInstalled(true);
       setDeferredPrompt(null);
       setInstallState("success");
@@ -48,6 +50,7 @@ const InstallButton = () => {
     try {
       const { outcome } = await deferredPrompt.userChoice;
       if (outcome === "accepted") {
+        localStorage.setItem("pwa-installed", "true");
         setIsInstalled(true);
         setDeferredPrompt(null);
         setInstallState("success");
