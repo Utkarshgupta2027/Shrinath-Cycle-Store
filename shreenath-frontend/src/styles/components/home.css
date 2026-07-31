@@ -162,7 +162,8 @@ body.app-theme-light .product-card {
 ═══════════════════════════════════════════════ */
 .store-poster-banner {
   width: 100%;
-  line-height: 0;              /* remove inline-block gap below img */
+  line-height: 0;
+  /* remove inline-block gap below img */
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
   animation: posterFadeIn 0.7s ease both;
 }
@@ -174,8 +175,15 @@ body.app-theme-light .product-card {
 }
 
 @keyframes posterFadeIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0);    }
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ═══════════════════════════════════════════════
@@ -2050,8 +2058,13 @@ body.app-theme-light .product-card {
     font-size: 0.8rem;
   }
 
-  .hero-arrow.prev { left: 12px; }
-  .hero-arrow.next { right: 12px; }
+  .hero-arrow.prev {
+    left: 12px;
+  }
+
+  .hero-arrow.next {
+    right: 12px;
+  }
 
   .store-label {
     font-size: 0.68rem;
@@ -2146,8 +2159,8 @@ body.app-theme-light .product-card {
   gap: 0.35rem;
   padding: 0.55rem 1rem;
   border-radius: 10px;
-  border: 1.5px solid rgba(99,102,241,0.5);
-  background: rgba(99,102,241,0.1);
+  border: 1.5px solid rgba(99, 102, 241, 0.5);
+  background: rgba(99, 102, 241, 0.1);
   color: #a5b4fc;
   font-size: 0.82rem;
   font-weight: 600;
@@ -2155,8 +2168,9 @@ body.app-theme-light .product-card {
   transition: all 0.2s;
   white-space: nowrap;
 }
+
 .notify-me-btn:hover {
-  background: rgba(99,102,241,0.22);
+  background: rgba(99, 102, 241, 0.22);
   border-color: #6366f1;
   color: #c7d2fe;
   transform: translateY(-1px);
