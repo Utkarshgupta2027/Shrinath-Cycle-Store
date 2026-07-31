@@ -270,7 +270,7 @@ function Home() {
     fetch(`${API_BASE_URL}/api/brands/featured`)
       .then(res => res.ok ? res.json() : [])
       .then(data => setBrands(Array.isArray(data) ? data : []))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Fetch wishlist
@@ -488,6 +488,7 @@ function Home() {
       )}
 
       {/* ============ STORE POSTER BANNER ============ */}
+      {/* 
       <div className="store-poster-banner">
         <img
           src={storePoster}
@@ -495,6 +496,7 @@ function Home() {
           className="store-poster-img"
         />
       </div>
+      */}
 
       {/* ============ HERO SECTION ============ */}
       <section className="hero-section" ref={sliderRef}>
@@ -641,13 +643,13 @@ function Home() {
 
       {/* ============ FEATURED BRANDS (Feature 14) ============ */}
       {brands.length > 0 && (
-        <section style={{background:"var(--bg-secondary)",padding:"3rem 1rem"}}>
+        <section style={{ background: "var(--bg-secondary)", padding: "3rem 1rem" }}>
           <div className="section-container">
-            <div className="section-heading" style={{textAlign:"center",marginBottom:"2rem"}}>
+            <div className="section-heading" style={{ textAlign: "center", marginBottom: "2rem" }}>
               <h2>🏷️ Featured Brands</h2>
               <p>Premium brands trusted by thousands of cyclists</p>
             </div>
-            <div style={{display:"flex",flexWrap:"wrap",gap:"1rem",justifyContent:"center"}}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", justifyContent: "center" }}>
               {brands.map(brand => (
                 <button
                   key={brand.id}
@@ -656,9 +658,9 @@ function Home() {
                     fetchProducts({ keyword: brand.name });
                     document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  style={{display:"flex",alignItems:"center",gap:"0.5rem",padding:"0.6rem 1.25rem",fontSize:"0.9rem"}}
+                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.6rem 1.25rem", fontSize: "0.9rem" }}
                 >
-                  {brand.logoUrl && <img src={brand.logoUrl} alt={brand.name} style={{height:"20px",objectFit:"contain"}} />}
+                  {brand.logoUrl && <img src={brand.logoUrl} alt={brand.name} style={{ height: "20px", objectFit: "contain" }} />}
                   {brand.name}
                 </button>
               ))}
@@ -749,111 +751,111 @@ function Home() {
                 const stock = getStockDetails(product);
 
                 return (
-                <div className="product-card" key={product.id}>
-                  <Link to={`/product/${product.id}`} className="product-img-wrapper">
-                    <img
-                      src={`${API_BASE_URL}/api/product/${product.id}/image`}
-                      className="product-img"
-                      alt={product.name}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => { e.target.src = normalCycle; }}
-                    />
-                    {/* Badges */}
-                    {product.quantity <= 5 && product.quantity > 0 && (
-                      <span className="badge badge-low">Low Stock</span>
-                    )}
-                    {product.quantity === 0 && (
-                      <span className="badge badge-out">Out of Stock</span>
-                    )}
-                    {/* Mock featured for aesthetic purposes */}
-                    {product.id % 2 !== 0 && product.quantity > 0 && (
-                      <span className="badge badge-hot">🔥 Hot</span>
-                    )}
+                  <div className="product-card" key={product.id}>
+                    <Link to={`/product/${product.id}`} className="product-img-wrapper">
+                      <img
+                        src={`${API_BASE_URL}/api/product/${product.id}/image`}
+                        className="product-img"
+                        alt={product.name}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => { e.target.src = normalCycle; }}
+                      />
+                      {/* Badges */}
+                      {product.quantity <= 5 && product.quantity > 0 && (
+                        <span className="badge badge-low">Low Stock</span>
+                      )}
+                      {product.quantity === 0 && (
+                        <span className="badge badge-out">Out of Stock</span>
+                      )}
+                      {/* Mock featured for aesthetic purposes */}
+                      {product.id % 2 !== 0 && product.quantity > 0 && (
+                        <span className="badge badge-hot">🔥 Hot</span>
+                      )}
 
-                    {savingsPercent > 0 && (
-                      <div className="floating-discount-badge">Save {savingsPercent}%</div>
-                    )}
+                      {savingsPercent > 0 && (
+                        <div className="floating-discount-badge">Save {savingsPercent}%</div>
+                      )}
 
-                    {/* Wishlist */}
-                    <button
-                      className={`wishlist-btn${wishlistIds.includes(product.id) ? " active" : ""}`}
-                      onClick={(e) => toggleWishlist(e, product.id)}
-                      title={wishlistIds.includes(product.id) ? "Remove from wishlist" : "Add to wishlist"}
-                    >
-                      {wishlistIds.includes(product.id) ? <FaHeart /> : <FaRegHeart />}
-                    </button>
-                  </Link>
-
-                  <div className="product-info">
-                    <Link to={`/product/${product.id}`} className="product-link">
-                      <h3>{product.name}</h3>
+                      {/* Wishlist */}
+                      <button
+                        className={`wishlist-btn${wishlistIds.includes(product.id) ? " active" : ""}`}
+                        onClick={(e) => toggleWishlist(e, product.id)}
+                        title={wishlistIds.includes(product.id) ? "Remove from wishlist" : "Add to wishlist"}
+                      >
+                        {wishlistIds.includes(product.id) ? <FaHeart /> : <FaRegHeart />}
+                      </button>
                     </Link>
 
-                    {/* Star rating (static display, can be dynamic) */}
-                    <div className="product-rating">
-                      {renderRatingStars(product.averageRating)}
-                      <span className="rating-count">
-                        {product.reviewCount > 0
-                          ? `${(product.averageRating || 0).toFixed(1)} (${product.reviewCount})`
-                          : "No reviews yet"}
-                      </span>
-                    </div>
-
-                    {product.desc && (
-                      <p className="product-desc">{product.desc.slice(0, 60)}{product.desc.length > 60 ? "…" : ""}</p>
-                    )}
-
-                    <div className="product-price-row">
-                      <span className="product-price">₹{product.price?.toLocaleString("en-IN")}</span>
-                      {product.price && (
-                        <span className="product-mrp">₹{(product.price * 1.15).toLocaleString("en-IN")}</span>
-                      )}
-                    </div>
-
-                    <div className="product-pricing-note">
-                      {savings > 0 ? (
-                        <span className="product-discount">
-                          Transparent pricing: save Rs. {savings.toLocaleString("en-IN")} versus list price of Rs. {listPrice.toLocaleString("en-IN")}
-                        </span>
-                      ) : (
-                        <span className="product-discount neutral">Transparent pricing: this product is currently listed at its regular price</span>
-                      )}
-                    </div>
-
-                    <div className={`stock-status stock-${stock.tone}`}>
-                      <span className="stock-label">{stock.label}</span>
-                      <span className="stock-detail">{stock.detail}</span>
-                    </div>
-
-                    <div className="product-card-actions">
-                      <button
-                        className="add-to-cart-btn"
-                        onClick={(e) => handleAddToCart(e, product)}
-                        disabled={loadingCart === product.id || product.quantity === 0}
-                      >
-                        {loadingCart === product.id ? (
-                          <span className="spinner" />
-                        ) : (
-                          <><FaShoppingCart /> {product.quantity === 0 ? "Out of Stock" : "Add to Cart"}</>
-                        )}
-                      </button>
-                      {product.quantity === 0 && (
-                        <button
-                          className="notify-me-btn"
-                          onClick={(e) => { e.preventDefault(); setNotifyProduct(product); }}
-                          title="Get notified when back in stock"
-                        >
-                          🔔 Notify Me
-                        </button>
-                      )}
-                      <Link to={`/product/${product.id}`} className="view-details-btn">
-                        View
+                    <div className="product-info">
+                      <Link to={`/product/${product.id}`} className="product-link">
+                        <h3>{product.name}</h3>
                       </Link>
+
+                      {/* Star rating (static display, can be dynamic) */}
+                      <div className="product-rating">
+                        {renderRatingStars(product.averageRating)}
+                        <span className="rating-count">
+                          {product.reviewCount > 0
+                            ? `${(product.averageRating || 0).toFixed(1)} (${product.reviewCount})`
+                            : "No reviews yet"}
+                        </span>
+                      </div>
+
+                      {product.desc && (
+                        <p className="product-desc">{product.desc.slice(0, 60)}{product.desc.length > 60 ? "…" : ""}</p>
+                      )}
+
+                      <div className="product-price-row">
+                        <span className="product-price">₹{product.price?.toLocaleString("en-IN")}</span>
+                        {product.price && (
+                          <span className="product-mrp">₹{(product.price * 1.15).toLocaleString("en-IN")}</span>
+                        )}
+                      </div>
+
+                      <div className="product-pricing-note">
+                        {savings > 0 ? (
+                          <span className="product-discount">
+                            Transparent pricing: save Rs. {savings.toLocaleString("en-IN")} versus list price of Rs. {listPrice.toLocaleString("en-IN")}
+                          </span>
+                        ) : (
+                          <span className="product-discount neutral">Transparent pricing: this product is currently listed at its regular price</span>
+                        )}
+                      </div>
+
+                      <div className={`stock-status stock-${stock.tone}`}>
+                        <span className="stock-label">{stock.label}</span>
+                        <span className="stock-detail">{stock.detail}</span>
+                      </div>
+
+                      <div className="product-card-actions">
+                        <button
+                          className="add-to-cart-btn"
+                          onClick={(e) => handleAddToCart(e, product)}
+                          disabled={loadingCart === product.id || product.quantity === 0}
+                        >
+                          {loadingCart === product.id ? (
+                            <span className="spinner" />
+                          ) : (
+                            <><FaShoppingCart /> {product.quantity === 0 ? "Out of Stock" : "Add to Cart"}</>
+                          )}
+                        </button>
+                        {product.quantity === 0 && (
+                          <button
+                            className="notify-me-btn"
+                            onClick={(e) => { e.preventDefault(); setNotifyProduct(product); }}
+                            title="Get notified when back in stock"
+                          >
+                            🔔 Notify Me
+                          </button>
+                        )}
+                        <Link to={`/product/${product.id}`} className="view-details-btn">
+                          View
+                        </Link>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
+                );
               })
             ) : (
               <div className="empty-products">
