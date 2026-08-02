@@ -1,6 +1,7 @@
 package GuptaCycle.org.Shrinath.Service;
 
 import GuptaCycle.org.Shrinath.Model.Order;
+import GuptaCycle.org.Shrinath.Model.OrderItem;
 import GuptaCycle.org.Shrinath.Model.Product;
 import GuptaCycle.org.Shrinath.Model.CartItem;
 import java.util.HashMap;
@@ -142,26 +143,20 @@ public class EmailService {
     @Async
     public void sendOrderConfirmationEmail(String toEmail, Order order) {
         try {
-            String subject = "Order Confirmation - Shrinath Cycle Store";
-            
-            StringBuilder text = new StringBuilder();
-            text.append("Hello,\n\nThank you for your order! Your order has been placed successfully.\n\n");
-            text.append("Total Amount: ₹").append(order.getTotalAmount()).append("\n");
-            text.append("Payment Method: ").append(order.getPaymentMethod()).append("\n");
-            text.append("Payment Status: ").append(order.getPaymentStatus()).append("\n\n");
-            text.append("Order Summary:\n");
-            
-            if (order.getItems() != null) {
-                order.getItems().forEach(item -> {
-                    text.append("- ").append(item.getName())
-                        .append(" (Qty: ").append(item.getQuantity())
-                        .append(") - ₹").append(item.getPrice()).append("\n");
-                });
-            }
-            
-            text.append("\nWe have attached your GST Tax Invoice to this email.\n");
-            text.append("We will notify you once your order is shipped.\n\nBest regards,\nThe Shrinath Cycle Store Team");
-            
+            String subject = "Order Confirmed ✅ — Order #" + order.getId() + " | Shrinath Cycle Store";
+
+            String html = buildOrderEmailHtml(
+                "Thank you for your order!",
+                "Your order has been placed successfully. We will notify you once it ships.",
+                order,
+                "Order Details",
+                "<tr><td style='padding:6px 12px;color:#374151;font-size:13px;'>Payment Method</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + safe(order.getPaymentMethod()) + "</td></tr>"
+                    + "<tr style='background:#f9fafb;'><td style='padding:6px 12px;color:#374151;font-size:13px;'>Payment Status</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + safe(order.getPaymentStatus()) + "</td></tr>",
+                "Your GST Tax Invoice is attached as a PDF. We will notify you once your order is shipped."
+            );
+
             List<Map<String, Object>> attachments = null;
             try {
                 byte[] pdfBytes = invoiceService.generateInvoice(order);
@@ -176,7 +171,7 @@ public class EmailService {
                 System.err.println("Could not generate invoice attachment for order " + order.getId() + ": " + ex.getMessage());
             }
 
-            sendViaBrevoApi(toEmail, subject, text.toString(), null, null, attachments);
+            sendViaBrevoApi(toEmail, subject, null, html, null, attachments);
         } catch (Exception e) {
             System.err.println("Failed to send order confirmation email to " + toEmail + ": " + e.getMessage());
         }
@@ -276,28 +271,27 @@ public class EmailService {
     @Async
     public void sendNewOrderAdminNotification(String adminEmail, Order order) {
         try {
-            String subject = "New Order Received - Order #" + order.getId();
-            
-            StringBuilder text = new StringBuilder();
-            text.append("Hello Admin,\n\nA new order has been placed on the store.\n\n");
-            text.append("Order ID: ").append(order.getId()).append("\n");
-            text.append("User ID: ").append(order.getUserId()).append("\n");
-            text.append("Total Amount: ₹").append(order.getTotalAmount()).append("\n");
-            text.append("Payment Method: ").append(order.getPaymentMethod()).append("\n");
-            text.append("Payment Status: ").append(order.getPaymentStatus()).append("\n\n");
-            text.append("Order Summary:\n");
-            
-            if (order.getItems() != null) {
-                order.getItems().forEach(item -> {
-                    text.append("- ").append(item.getName())
-                        .append(" (Qty: ").append(item.getQuantity())
-                        .append(") - ₹").append(item.getPrice()).append("\n");
-                });
-            }
-            
-            text.append("\nPlease review the order in the admin panel.\n\nBest regards,\nThe System");
-            
-            sendViaBrevoApi(adminEmail, subject, text.toString(), null, null, null);
+            String subject = "🛒 New Order #" + order.getId() + " Received";
+
+            String html = buildOrderEmailHtml(
+                "New Order Received",
+                "A new order has been placed on the store. Please review it in the admin panel.",
+                order,
+                "Order Information",
+                "<tr><td style='padding:6px 12px;color:#374151;font-size:13px;'>Order ID</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>#" + order.getId() + "</td></tr>"
+                    + "<tr style='background:#f9fafb;'><td style='padding:6px 12px;color:#374151;font-size:13px;'>User ID</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + order.getUserId() + "</td></tr>"
+                    + "<tr><td style='padding:6px 12px;color:#374151;font-size:13px;'>Payment Method</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + safe(order.getPaymentMethod()) + "</td></tr>"
+                    + "<tr style='background:#f9fafb;'><td style='padding:6px 12px;color:#374151;font-size:13px;'>Payment Status</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + safe(order.getPaymentStatus()) + "</td></tr>"
+                    + "<tr><td style='padding:6px 12px;color:#374151;font-size:13px;'>Delivery Address</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + safe(order.getAddress()) + "</td></tr>",
+                "Please log in to the admin panel to process this order."
+            );
+
+            sendViaBrevoApi(adminEmail, subject, null, html, null, null);
         } catch (Exception e) {
             System.err.println("Failed to send new order admin notification to " + adminEmail + ": " + e.getMessage());
         }
@@ -369,15 +363,21 @@ public class EmailService {
     @Async
     public void sendPaymentUpdateEmail(String toEmail, Order order) {
         try {
-            String subject = "Payment Confirmation - Order #" + order.getId() + " - Shrinath Cycle Store";
+            String subject = "Payment Confirmed 💳 — Order #" + order.getId() + " | Shrinath Cycle Store";
 
-            StringBuilder text = new StringBuilder();
-            text.append("Hello,\n\nWe have received your payment for order #").append(order.getId()).append("!\n\n");
-            text.append("Payment Status: ").append(order.getPaymentStatus()).append("\n");
-            text.append("Total Paid: ₹").append(order.getTotalAmount()).append("\n");
-            text.append("Payment Method: ").append(order.getPaymentMethod()).append("\n\n");
-            text.append("We have attached your updated GST Tax Invoice to this email.\n\n");
-            text.append("Best regards,\nThe Shrinath Cycle Store Team");
+            String html = buildOrderEmailHtml(
+                "Payment Confirmed!",
+                "We have received your payment. Your updated GST Tax Invoice is attached.",
+                order,
+                "Payment Details",
+                "<tr><td style='padding:6px 12px;color:#374151;font-size:13px;'>Payment Status</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + safe(order.getPaymentStatus()) + "</td></tr>"
+                    + "<tr style='background:#f9fafb;'><td style='padding:6px 12px;color:#374151;font-size:13px;'>Payment Method</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + safe(order.getPaymentMethod()) + "</td></tr>"
+                    + (order.getPaymentId() != null ? "<tr><td style='padding:6px 12px;color:#374151;font-size:13px;'>Payment ID</td>"
+                    + "<td style='padding:6px 12px;color:#374151;font-size:13px;'>" + order.getPaymentId() + "</td></tr>" : ""),
+                "Your updated GST Tax Invoice is attached as a PDF. Thank you for your payment!"
+            );
 
             List<Map<String, Object>> attachments = null;
             try {
@@ -393,7 +393,7 @@ public class EmailService {
                 System.err.println("Could not generate invoice attachment for order " + order.getId() + ": " + ex.getMessage());
             }
 
-            sendViaBrevoApi(toEmail, subject, text.toString(), null, null, attachments);
+            sendViaBrevoApi(toEmail, subject, null, html, null, attachments);
         } catch (Exception e) {
             System.err.println("Failed to send payment confirmation email to " + toEmail + ": " + e.getMessage());
         }
@@ -419,5 +419,105 @@ public class EmailService {
 
     private String safe(String value) {
         return value == null || value.isBlank() ? "N/A" : value;
+    }
+
+    /**
+     * Builds a branded HTML email with a styled order items table.
+     *
+     * @param heading        Main heading text (e.g. "Thank you for your order!")
+     * @param intro          Intro paragraph text
+     * @param order          The Order entity (items + totals)
+     * @param extraLabel     Label for the extra info section (e.g. "Order Details")
+     * @param extraRows      Pre-built HTML &lt;tr&gt; rows for extra metadata
+     * @param footerNote     Note shown below the items table
+     */
+    private String buildOrderEmailHtml(String heading, String intro, Order order,
+                                       String extraLabel, String extraRows, String footerNote) {
+        List<OrderItem> items = order.getItems() != null ? order.getItems() : List.of();
+
+        // Build items rows
+        StringBuilder itemRows = new StringBuilder();
+        boolean alt = false;
+        for (OrderItem item : items) {
+            double lineTotal = item.getPrice() * item.getQuantity();
+            String rowBg = alt ? "background:#f9fafb;" : "";
+            alt = !alt;
+            itemRows.append("<tr style='").append(rowBg).append("'>")
+                .append("<td style='padding:10px 12px;color:#111827;font-size:13px;border-bottom:1px solid #e5e7eb;'>")
+                    .append(escHtml(item.getName())).append("</td>")
+                .append("<td style='padding:10px 12px;color:#374151;font-size:13px;border-bottom:1px solid #e5e7eb;text-align:center;'>")
+                    .append(item.getQuantity()).append("</td>")
+                .append("<td style='padding:10px 12px;color:#374151;font-size:13px;border-bottom:1px solid #e5e7eb;text-align:right;'>")
+                    .append("&#8377;").append(String.format("%.2f", item.getPrice())).append("</td>")
+                .append("<td style='padding:10px 12px;font-weight:600;color:#111827;font-size:13px;border-bottom:1px solid #e5e7eb;text-align:right;'>")
+                    .append("&#8377;").append(String.format("%.2f", lineTotal)).append("</td>")
+                .append("</tr>");
+        }
+
+        return "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
+            + "<meta name='viewport' content='width=device-width,initial-scale=1.0'>"
+            + "<title>" + escHtml(heading) + "</title></head>"
+            + "<body style='margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;'>"
+            + "<table width='100%' cellpadding='0' cellspacing='0' style='background:#f3f4f6;padding:32px 0;'>"
+            + "<tr><td align='center'>"
+            + "<table width='600' cellpadding='0' cellspacing='0' style='background:#ffffff;border-radius:12px;"
+                + "box-shadow:0 2px 8px rgba(0,0,0,0.08);overflow:hidden;max-width:600px;width:100%;'>"
+
+            // ── Header bar
+            + "<tr><td style='background:#1e40af;padding:28px 32px;text-align:center;'>"
+            + "<h1 style='margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;'>Shrinath Cycle Store</h1>"
+            + "</td></tr>"
+
+            // ── Heading + intro
+            + "<tr><td style='padding:28px 32px 16px;'>"
+            + "<h2 style='margin:0 0 10px;color:#111827;font-size:20px;font-weight:700;'>" + escHtml(heading) + "</h2>"
+            + "<p style='margin:0;color:#4b5563;font-size:14px;line-height:1.6;'>" + escHtml(intro) + "</p>"
+            + "</td></tr>"
+
+            // ── Order items table
+            + "<tr><td style='padding:0 32px 8px;'>"
+            + "<p style='margin:0 0 10px;color:#1e40af;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;'>Order Summary</p>"
+            + "<table width='100%' cellpadding='0' cellspacing='0' style='border-radius:8px;overflow:hidden;"
+                + "border:1px solid #e5e7eb;font-size:13px;'>"
+            + "<thead><tr style='background:#1e40af;'>"
+            + "<th style='padding:10px 12px;color:#fff;font-size:12px;font-weight:600;text-align:left;'>Product Name</th>"
+            + "<th style='padding:10px 12px;color:#fff;font-size:12px;font-weight:600;text-align:center;'>Qty</th>"
+            + "<th style='padding:10px 12px;color:#fff;font-size:12px;font-weight:600;text-align:right;'>Unit Price</th>"
+            + "<th style='padding:10px 12px;color:#fff;font-size:12px;font-weight:600;text-align:right;'>Total</th>"
+            + "</tr></thead>"
+            + "<tbody>" + itemRows + "</tbody>"
+            + "<tfoot><tr style='background:#eff6ff;'>"
+            + "<td colspan='3' style='padding:10px 12px;font-weight:700;color:#1e40af;font-size:13px;text-align:right;'>Grand Total</td>"
+            + "<td style='padding:10px 12px;font-weight:700;color:#1e40af;font-size:14px;text-align:right;'>&#8377;"
+                + String.format("%.2f", order.getTotalAmount()) + "</td>"
+            + "</tr></tfoot>"
+            + "</table></td></tr>"
+
+            // ── Extra metadata rows
+            + "<tr><td style='padding:16px 32px 8px;'>"
+            + "<p style='margin:0 0 10px;color:#1e40af;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;'>" + escHtml(extraLabel) + "</p>"
+            + "<table width='100%' cellpadding='0' cellspacing='0' style='border-radius:8px;overflow:hidden;"
+                + "border:1px solid #e5e7eb;'>"
+            + extraRows
+            + "</table></td></tr>"
+
+            // ── Footer note
+            + "<tr><td style='padding:16px 32px 32px;'>"
+            + "<p style='margin:0;color:#6b7280;font-size:12px;line-height:1.6;'>" + escHtml(footerNote) + "</p>"
+            + "</td></tr>"
+
+            // ── Bottom bar
+            + "<tr><td style='background:#f9fafb;padding:16px 32px;border-top:1px solid #e5e7eb;text-align:center;'>"
+            + "<p style='margin:0;color:#9ca3af;font-size:11px;'>Thank you for shopping with us!</p>"
+            + "<p style='margin:4px 0 0;color:#9ca3af;font-size:11px;'>Shrinath Cycle Store &mdash; shrinathcyclestore.com</p>"
+            + "</td></tr>"
+
+            + "</table></td></tr></table></body></html>";
+    }
+
+    /** Escapes special HTML characters to prevent injection in email bodies. */
+    private String escHtml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 }
