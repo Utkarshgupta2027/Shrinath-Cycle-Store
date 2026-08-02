@@ -45,12 +45,22 @@ export default function Login() {
         return;
       }
 
+      // Persist refresh token so the Axios interceptor can silently renew
+      // the session when the 24-hour access token expires, keeping the user
+      // logged in across app restarts without re-authenticating.
+      if (data.refreshToken) {
+        localStorage.setItem("refreshToken", data.refreshToken);
+      }
+
       const user = {
         id: data.userId,
+        name: data.username,
         username: data.username,
         phoneNo: data.phoneNo,
+        phoneNumber: data.phoneNo,
         email: data.email,
         role: data.role,
+        verified: data.verified ?? true,
       };
 
       await login(user, data.token);

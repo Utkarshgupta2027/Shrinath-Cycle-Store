@@ -125,37 +125,75 @@ const AppProvider = ({ children }) => {
     setCartCount(0);
   }, []);
 
-  // Verify user token and role with backend on mount
+  // Verify user token and role with backend on mount.
+  // If the access token is expired (401), silently attempt a refresh before
+  // giving up, so users with a valid refresh token stay logged in.
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
 
+    const fetchUserData = async (accessToken) => {
+      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!response.ok) throw Object.assign(new Error("auth"), { status: response.status });
+      const data = await response.json();
+      return {
+        id: data.id,
+        name: data.name,
+        username: data.name,
+        phoneNo: data.phoneNumber,
+        phoneNumber: data.phoneNumber,
+        email: data.email,
+        role: data.role,
+        verified: data.verified,
+      };
+    };
+
+    const tryRefreshToken = async () => {
+      const refreshToken = localStorage.getItem("refreshToken");
+      if (!refreshToken) return null;
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data.token) {
+          localStorage.setItem("token", data.token);
+          return data.token;
+        }
+      } catch (_) {
+        // Network error — fall through to logout
+      }
+      return null;
+    };
+
     const verifyUser = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          const normalized = {
-            id: data.id,
-            name: data.name,
-            username: data.name,
-            phoneNo: data.phoneNumber,
-            phoneNumber: data.phoneNumber,
-            email: data.email,
-            role: data.role,
-            verified: data.verified,
-          };
-          setUser(normalized);
-          setStoredUser(normalized);
-        } else if (response.status === 401 || response.status === 403) {
-          logout();
-        }
+        const normalized = await fetchUserData(token);
+        setUser(normalized);
+        setStoredUser(normalized);
       } catch (err) {
-        console.error("Failed to verify user token", err);
+        if (err.status === 401 || err.status === 403) {
+          // Access token expired — try to refresh silently
+          const newToken = await tryRefreshToken();
+          if (newToken) {
+            try {
+              const normalized = await fetchUserData(newToken);
+              setUser(normalized);
+              setStoredUser(normalized);
+            } catch (_) {
+              logout();
+            }
+          } else {
+            logout();
+          }
+        } else {
+          console.error("Failed to verify user token", err);
+        }
       }
     };
 
