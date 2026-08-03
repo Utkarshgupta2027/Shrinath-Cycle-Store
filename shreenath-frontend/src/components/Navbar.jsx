@@ -51,9 +51,30 @@ const Navbar = () => {
 
   // PWA install prompt
   useEffect(() => {
-    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    // Check all known installation signals
+    const isStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: minimal-ui)").matches ||
+      navigator.standalone === true;
     const wasInstalled = localStorage.getItem("pwa-installed") === "true";
-    if (isStandalone || wasInstalled) { setPwaInstalled(true); return; }
+
+    if (isStandalone || wasInstalled) {
+      setPwaInstalled(true);
+      return;
+    }
+
+    // Use getInstalledRelatedApps() if supported (Chrome 85+) to detect
+    // installation even when localStorage has been cleared.
+    if ("getInstalledRelatedApps" in navigator) {
+      navigator.getInstalledRelatedApps().then((apps) => {
+        if (apps && apps.length > 0) {
+          localStorage.setItem("pwa-installed", "true");
+          setPwaInstalled(true);
+        }
+      }).catch(() => {});
+    }
+
     const onPrompt = (e) => { e.preventDefault(); setPwaPrompt(e); };
     const onInstalled = () => {
       localStorage.setItem("pwa-installed", "true");
@@ -178,13 +199,13 @@ const Navbar = () => {
             Contact
           </a>
 
-          {/* PWA Install button — desktop */}
-          {!pwaInstalled && (
+          {/* PWA Install button — desktop: only show when not installed AND prompt is available */}
+          {!pwaInstalled && pwaPrompt && (
             <button
-              className={`nav-install-btn${!pwaPrompt ? " nav-install-btn--dim" : ""}${pwaInstalling ? " nav-install-btn--loading" : ""}`}
+              className={`nav-install-btn${pwaInstalling ? " nav-install-btn--loading" : ""}`}
               onClick={handlePwaInstall}
-              disabled={pwaInstalling || !pwaPrompt}
-              title={pwaPrompt ? "Install Shrinath App" : "Open in Chrome to install"}
+              disabled={pwaInstalling}
+              title="Install Shrinath App"
             >
               <FaDownload className="nav-install-icon" />
               {pwaInstalling ? "Installing…" : "Install App"}
@@ -397,12 +418,12 @@ const Navbar = () => {
               <Link to="/login" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Login / Register</Link>
             )}
 
-            {/* PWA Install — mobile drawer */}
-            {!pwaInstalled && (
+            {/* PWA Install — mobile drawer: only show when not installed AND prompt is available */}
+            {!pwaInstalled && pwaPrompt && (
               <button
-                className={`mobile-install-btn${!pwaPrompt ? " mobile-install-btn--dim" : ""}`}
+                className="mobile-install-btn"
                 onClick={() => { handlePwaInstall(); setMobileOpen(false); }}
-                disabled={pwaInstalling || !pwaPrompt}
+                disabled={pwaInstalling}
               >
                 <FaDownload />
                 {pwaInstalling ? "Installing…" : "📲 Install App"}
