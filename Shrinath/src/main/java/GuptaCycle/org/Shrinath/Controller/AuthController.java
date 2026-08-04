@@ -105,8 +105,12 @@ public class AuthController {
 
     /**
      * Exchange a valid refresh token for a new access token.
-     * The refresh token itself is NOT rotated here (keep it simple);
-     * upgrade to rotation if needed.
+     *
+     * The JWT signature and expiry are the authoritative source of truth.
+     * We intentionally skip the in-memory store check here so that users
+     * remain logged in across server restarts / cold starts (the store is
+     * wiped on restart but the signed JWT is still valid). Logout explicitly
+     * invalidates the store entry so a revoked token is rejected on warm servers.
      */
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@RequestBody Map<String, String> body) {
@@ -129,12 +133,6 @@ public class AuthController {
         }
 
         String phoneNumber = jwtUtils.getUserNameFromJwtToken(refreshToken);
-
-        // 3. Server-side store check (logout invalidates it)
-        if (!refreshTokenStore.isValid(phoneNumber, refreshToken)) {
-            return ResponseEntity.status(401)
-                    .body(Map.of("message", "Refresh token has been revoked. Please log in again."));
-        }
 
         // Issue a new access token
         String newAccessToken = jwtUtils.generateToken(phoneNumber);

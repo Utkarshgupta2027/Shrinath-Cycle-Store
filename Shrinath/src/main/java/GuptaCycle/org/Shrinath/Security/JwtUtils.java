@@ -15,7 +15,7 @@ import java.util.Date;
  * JWT utility for generating and validating access tokens and refresh tokens.
  *
  * Access token  — short-lived (default 24 h), used for API calls.
- * Refresh token — long-lived  (default 7 d),  used to obtain a new access token.
+ * Refresh token — long-lived  (default 30 d), used to obtain a new access token.
  *
  * The two token types are distinguished by a "type" claim:
  *   access  → type = "ACCESS"
