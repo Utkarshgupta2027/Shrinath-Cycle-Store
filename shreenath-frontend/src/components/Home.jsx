@@ -47,7 +47,7 @@ import storePoster from "../assets/images/store-poster.jpeg";
 const HERO_SLIDES = [
   {
     image: hero1,
-    badge: "🏆 Best Seller 2024",
+    badge: "🏆 Best Seller 2026",
     headline: "Ride Your Passion",
     sub: "Premium cycles for every journey — mountain trails to city streets.",
     cta: "Shop Now",
