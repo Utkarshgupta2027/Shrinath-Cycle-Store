@@ -57,6 +57,19 @@ public class OrderController {
         }
     }
 
+    @PostMapping("/guest")
+    public ResponseEntity<?> placeGuestOrder(@RequestBody OrderRequest request) {
+        try {
+            if (request == null || !"COD".equalsIgnoreCase(request.getPaymentMethod())) {
+                return ResponseEntity.badRequest().body("Guest checkout currently supports Cash on Delivery only.");
+            }
+            request.setUserId(null);
+            return ResponseEntity.status(HttpStatus.CREATED).body(orderService.saveOrder(request));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(ex.getMessage());
+        }
+    }
+
     @GetMapping("/user/{userId}")
     public ResponseEntity<?> getOrdersByUser(@PathVariable Long userId) {
         if (!currentUserId().equals(userId) && !isCurrentUserAdmin()) {

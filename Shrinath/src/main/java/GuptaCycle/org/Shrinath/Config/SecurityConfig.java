@@ -71,6 +71,7 @@ public class SecurityConfig {
                 ).permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/feedback").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/orders/guest").permitAll()
                 // ─── Analytics — open so guests are tracked too ──────────────
                 .requestMatchers(HttpMethod.POST, "/api/analytics/event").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/analytics/search").permitAll()

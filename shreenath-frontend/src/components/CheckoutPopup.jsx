@@ -41,7 +41,7 @@ function CheckoutPopup() {
   const navigate = useNavigate();
   const user = getStoredUser();
   const userId = user?.id;
-  const { clearCart } = useContext(AppContext);
+  const { clearCart, cart: contextCart } = useContext(AppContext);
 
   const [checkoutMode, setCheckoutMode] = useState(userId ? "login" : "guest");
   const [cartItems, setCartItems] = useState([]);
@@ -156,7 +156,13 @@ function CheckoutPopup() {
   }, [deliveryOption]);
 
   const fetchCartSummary = useCallback(async (code = "", items = []) => {
-    if (!userId) return;
+    if (!userId) {
+      const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
+      setSummary({ subtotal, discountAmount: 0, deliveryCharges: 0, finalTotal: subtotal });
+      setAppliedCoupon("");
+      if (code) setCouponMessage("Coupons require a signed-in account.");
+      return;
+    }
     try {
       const res = await fetch(`${API_BASE}/cart/summary?${new URLSearchParams({ userId, couponCode: code || "" })}`);
       const data = res.ok ? await res.json() : null;
@@ -194,7 +200,15 @@ function CheckoutPopup() {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId) { setLoadingCart(false); return; }
+    if (!userId) {
+      const items = Array.isArray(contextCart) ? contextCart : [];
+      setCartItems(items);
+      fetchCartSummary("", items);
+      const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
+      gaTrackCheckoutStart(items, subtotal);
+      setLoadingCart(false);
+      return;
+    }
     fetch(`${API_BASE}/cart/users/${userId}`)
       .then((res) => { if (!res.ok) throw new Error("Failed to fetch cart"); return res.json(); })
       .then((data) => {
@@ -208,7 +222,7 @@ function CheckoutPopup() {
       .catch(() => setPageMessage("Could not load your cart. Please go back and try again."))
       .finally(() => setLoadingCart(false));
     loadSavedAddresses();
-  }, [fetchCartSummary, loadSavedAddresses, userId]);
+  }, [contextCart, fetchCartSummary, loadSavedAddresses, userId]);
 
   // PIN auto-fill + serviceability check + dynamic shipping charge
   useEffect(() => {
@@ -322,8 +336,11 @@ function CheckoutPopup() {
   };
 
   const handleConfirm = async () => {
-    if (!userId) { navigate("/login"); return; }
     if (cartItems.length === 0) { setPageMessage("Your cart is empty. Add some products first."); navigate("/"); return; }
+    if (!userId && paymentMethod !== "cod") {
+      setPageMessage("Guest checkout currently supports Cash on Delivery. Sign in to pay online.");
+      return;
+    }
     const validationError = validateForm();
     if (validationError) {
       setLocationError(validationError);
@@ -334,7 +351,7 @@ function CheckoutPopup() {
 
     const finalAddress = getFullAddress();
     const order = {
-      userId,
+      ...(userId ? { userId } : {}),
       items: cartItems.map((item) => ({ productId: item.id, quantity: item.quantity || 1 })),
       couponCode: appliedCoupon,
       deliveryOption,
@@ -348,7 +365,7 @@ function CheckoutPopup() {
 
     setPlacing(true);
     try {
-      const res = await fetch(`${API_BASE}/orders`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order) });
+      const res = await fetch(`${API_BASE}/orders${userId ? "" : "/guest"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order) });
       if (res.ok) {
         const placedOrder = await res.json().catch(() => null);
         await clearCart().catch(() => {});
@@ -357,14 +374,8 @@ function CheckoutPopup() {
         const conf = { id: placedOrder?.id || "NEW", total: finalTotal, estimate: deliveryEstimate };
         setConfirmation(conf);
         setCartItems([]);
-        trackOrderPlaced(); // analytics: mark this session as buyer
-        // GA4: purchase event
-        gaTrackPurchase({
-          orderId: placedOrder?.id || "NEW",
-          total: finalTotal,
-          items: cartItems,
-          coupon: appliedCoupon || "",
-        });
+        trackOrderPlaced();
+        gaTrackPurchase({ orderId: placedOrder?.id || "NEW", total: finalTotal, items: cartItems, coupon: appliedCoupon || "" });
         setShowAlert(true);    // ← trigger the alert dialog + auto-redirect
       } else {
         const errorMessage = await res.text();
@@ -451,13 +462,13 @@ function CheckoutPopup() {
             <section className="checkout-section-card">
               <div className="section-title"><FaShieldAlt className="section-icon" /><h2>Login / Guest Checkout</h2></div>
               <div className="checkout-mode-row">
-                <button className={checkoutMode === "login" ? "active" : ""} onClick={() => setCheckoutMode("login")}>Logged-in checkout</button>
+                <button className={checkoutMode === "login" ? "active" : ""} onClick={() => userId ? setCheckoutMode("login") : navigate("/login")}>Logged-in checkout</button>
                 <button className={checkoutMode === "guest" ? "active" : ""} onClick={() => setCheckoutMode("guest")}>Guest checkout</button>
               </div>
               <p className="checkout-note">
                 {userId
                   ? `Checking out as ${user?.name || user?.username || "customer"}. One-click checkout is available for saved addresses.`
-                  : "Guest checkout can be reviewed here, but login is required to place and track orders."}
+                  : "Continue as a guest with delivery details and Cash on Delivery. Guest orders are not linked to an account."}
               </p>
               {userId && (
                 <button className="one-click-btn" onClick={oneClickCheckout} disabled={placing || cartItems.length === 0}>
@@ -583,15 +594,15 @@ function CheckoutPopup() {
               <div className="section-title"><FaCreditCard className="section-icon" /><h2>Payment Method</h2></div>
               <div className="payment-method-grid">
                 {PAYMENT_METHODS.map((method) => (
-                  <button key={method.key} className={paymentMethod === method.key ? "active" : ""} onClick={() => setPaymentMethod(method.key)}>
+                  <button key={method.key} className={paymentMethod === method.key ? "active" : ""} onClick={() => setPaymentMethod(method.key)} disabled={!userId && method.key !== "cod"}>
                     {method.icon}<strong>{method.label}</strong><span>{method.detail}</span>
                   </button>
                 ))}
               </div>
-              <label className="save-payment-row">
+              {userId && <label className="save-payment-row">
                 <input type="checkbox" checked={savePaymentMethod} onChange={() => setSavePaymentMethod((v) => !v)} />
                 Save payment method for faster checkout
-              </label>
+              </label>}
             </section>
           </div>
 

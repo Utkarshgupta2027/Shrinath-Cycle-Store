@@ -77,8 +77,8 @@ public class OrderService {
 
     @Transactional
     public Order saveOrder(OrderRequest req, boolean markPaid) {
-        if (req == null || req.getUserId() == null) {
-            throw new IllegalArgumentException("A valid user is required to place an order.");
+        if (req == null) {
+            throw new IllegalArgumentException("Order details are required to place an order.");
         }
 
         if (CollectionUtils.isEmpty(req.getItems())) {
@@ -161,7 +161,7 @@ public class OrderService {
         if (savedOrder.getCouponCode() != null && !savedOrder.getCouponCode().isBlank()) {
             couponService.incrementUsage(savedOrder.getCouponCode());
         }
-        if (markPaid || "COD".equalsIgnoreCase(savedOrder.getPaymentMethod())) {
+        if (savedOrder.getUserId() != null && (markPaid || "COD".equalsIgnoreCase(savedOrder.getPaymentMethod()))) {
             userRepository.findById(savedOrder.getUserId()).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
         }
 
