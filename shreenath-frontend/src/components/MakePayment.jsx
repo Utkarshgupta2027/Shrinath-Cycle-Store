@@ -87,7 +87,9 @@ const UPI_APPS = [
   { id: "other",   label: "Other UPI",  color: "#64748b", emoji: "#",  placeholder: "yourname@bank" },
 ];
 
-const GATEWAYS = ["Razorpay", "Stripe", "PayPal"];
+// The backend currently creates and verifies Razorpay orders only. Keep the
+// displayed gateway list aligned with the provider that has a server flow.
+const GATEWAYS = ["Razorpay"];
 const EMI_OPTIONS = ["3 months", "6 months", "9 months", "12 months"];
 const BILLING_DEFAULT = {
   fullName: "",
@@ -478,14 +480,6 @@ function MakePayment() {
     }, 1000);
 
     window.setTimeout(() => {
-      const shouldFail = selectedMethod === "netbanking" && gateway === "PayPal";
-      if (shouldFail) {
-        setPaymentState("failed");
-        setResult(null);
-        setMessage("Payment failed at bank redirect. Please retry or switch gateway.");
-        return;
-      }
-
       const paymentStatus = {
         receiptId: `INV-${Date.now()}`,
         amount: totalPayable,
