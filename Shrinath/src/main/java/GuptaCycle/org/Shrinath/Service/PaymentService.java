@@ -39,6 +39,9 @@ public class PaymentService {
     @Value("${payment.gateway.secret}")
     private String gatewaySecret;
 
+    @Value("${payment.demo-mode:false}")
+    private boolean demoMode;
+
     @Autowired
     private OrderService orderService;
 
@@ -55,17 +58,19 @@ public class PaymentService {
             throw new IllegalArgumentException("Order details are required to create a payment.");
         }
 
+        boolean isDemo = demoMode;
+        if (!isDemo && (isBlank(keyId) || isBlank(gatewaySecret))) {
+            throw new IllegalStateException("Payment gateway credentials are not configured.");
+        }
+
         Order order = orderService.saveOrder(request.getOrder(), false);
-        
         String gatewayOrderId;
-        boolean isDemo = isBlank(keyId) || keyId.startsWith("change_this") || isBlank(gatewaySecret) || gatewaySecret.startsWith("change_this");
-        
         if (isDemo) {
             gatewayOrderId = "order_demo_" + UUID.randomUUID().toString().replace("-", "");
         } else {
             gatewayOrderId = createRealRazorpayOrder("receipt_" + order.getId(), order.getTotalAmount());
         }
-        
+
         orderService.markPaymentInitiated(order.getId(), gatewayOrderId);
 
         Payment payment = new Payment();
