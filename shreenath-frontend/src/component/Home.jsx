@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import "./home.css";
@@ -154,7 +155,7 @@ function Home() {
 
   // Fetch products
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/products`)
+    apiFetch(`${API_BASE_URL}/api/products`)
       .then((res) => res.json())
       .then((data) => setProducts(data))
       .catch((err) => console.error("Product fetch error:", err));
@@ -163,7 +164,7 @@ function Home() {
   // Fetch wishlist
   useEffect(() => {
     if (!user?.id) return;
-    fetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
+    apiFetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
       .then((res) => res.json())
       .then((data) => setWishlistIds(data.map((item) => item.productId)))
       .catch(() => { });
@@ -206,7 +207,7 @@ function Home() {
     setLoadingCart(product.id);
     try {
       const params = new URLSearchParams({ userId: user.id, productId: product.id, quantity: 1 });
-      const response = await fetch(`${API_BASE_URL}/api/cart/add?${params}`, { method: "POST" });
+      const response = await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, { method: "POST" });
       if (response.ok) showToast(`✅ ${product.name} added to cart!`);
       else showToast("❌ Failed to add to cart.");
     } catch {
@@ -224,7 +225,7 @@ function Home() {
     const method = isAdded ? "DELETE" : "POST";
     const params = new URLSearchParams({ userId: user.id, productId });
     try {
-      const res = await fetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
+      const res = await apiFetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
       if (res.ok) {
         setWishlistIds((prev) => isAdded ? prev.filter((id) => id !== productId) : [...prev, productId]);
         showToast(isAdded ? "💔 Removed from wishlist" : "❤️ Added to wishlist!");

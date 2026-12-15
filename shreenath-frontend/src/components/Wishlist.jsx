@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import { Link, useNavigate } from "react-router-dom";
@@ -47,7 +48,7 @@ export default function Wishlist() {
     try {
       setLoading(true);
       setError("");
-      const res = await fetch(`${API_BASE}/wishlist/${userId}`);
+      const res = await apiFetch(`${API_BASE}/wishlist/${userId}`);
       if (!res.ok) throw new Error("Failed to fetch wishlist");
       const data = await res.json();
       setWishlist(Array.isArray(data) ? data : []);
@@ -63,7 +64,7 @@ export default function Wishlist() {
   }, [fetchWishlist]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/products`)
+    apiFetch(`${API_BASE}/products`)
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => setRecommendedProducts(Array.isArray(data) ? data : []))
       .catch(() => setRecommendedProducts([]));
@@ -105,7 +106,7 @@ export default function Wishlist() {
 
     try {
       setActionLoading(`remove-${productId}`);
-      const res = await fetch(
+      const res = await apiFetch(
         `${API_BASE}/wishlist/remove?userId=${userId}&productId=${productId}`,
         { method: "DELETE" }
       );

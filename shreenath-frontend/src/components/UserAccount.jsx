@@ -1,6 +1,7 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "../config";
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import { Link, useNavigate } from "react-router-dom";
 import {
   FaBell,
@@ -145,7 +146,7 @@ export default function UserAccount() {
     if (!userId) return;
 
     setOrdersLoading(true);
-    fetch(`${API_BASE}/api/orders/user/${userId}`)
+    apiFetch(`${API_BASE}/api/orders/user/${userId}`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch orders");
         return res.json();

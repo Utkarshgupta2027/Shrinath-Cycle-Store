@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect } from "react";
 import { API_BASE_URL } from "../config";
 import { Link } from "react-router-dom";
@@ -74,7 +75,7 @@ export default function Feedback() {
     setMsg("");
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/feedback`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, rating: rating || null }),

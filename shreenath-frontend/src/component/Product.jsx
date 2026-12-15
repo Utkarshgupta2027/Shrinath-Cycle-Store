@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { fetchProductById } from "../api/products";
 import AppContext from "../Context/Context";
 import "./product.css";
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import { API_BASE_URL } from "../config";
 import { getAuthHeaders, getStoredUser, isAdminUser } from "../utils/auth";
 import { FaArrowLeft, FaShoppingCart, FaEdit, FaTrash } from "react-icons/fa";

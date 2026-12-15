@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -41,7 +42,7 @@ const Navbar = () => {
   // Fetch cart count
   useEffect(() => {
     if (!user?.id) { setCartCount(0); return; }
-    fetch(`${API_BASE_URL}/api/cart/users/${user.id}`)
+    apiFetch(`${API_BASE_URL}/api/cart/users/${user.id}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.items) {
@@ -54,7 +55,7 @@ const Navbar = () => {
   // Fetch wishlist count
   useEffect(() => {
     if (!user?.id) { setWishlistCount(0); return; }
-    fetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
+    apiFetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => { if (Array.isArray(data)) setWishlistCount(data.length); })
       .catch(() => {});

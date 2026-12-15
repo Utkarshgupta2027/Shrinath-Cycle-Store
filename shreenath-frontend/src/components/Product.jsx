@@ -1,10 +1,11 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fetchProductById } from "../api/products";
 import AppContext from "../Context/Context";
 import "../styles/components/product.css";
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import { getAuthHeaders, getStoredUser, isAdminUser } from "../utils/auth";
 import { confirmAction, copyTextToClipboard } from "../utils/browser";
 import { gaTrackProductView, gaTrackAddToCart } from "../utils/googleAnalytics";
@@ -113,13 +114,13 @@ const Product = () => {
         // GA4: track product view after data loads
         gaTrackProductView(data);
 
-        const reviewResponse = await fetch(
+        const reviewResponse = await apiFetch(
           `${API_BASE_URL}/api/product/${productId}/reviews?sortBy=${reviewSortBy}`
         );
         const reviewData = reviewResponse.ok ? await reviewResponse.json() : [];
         setReviews(Array.isArray(reviewData) ? reviewData : []);
 
-        const productsResponse = await fetch(`${API_BASE_URL}/api/products`);
+        const productsResponse = await apiFetch(`${API_BASE_URL}/api/products`);
         const allProducts = productsResponse.ok ? await productsResponse.json() : [];
         setRelatedProducts(
           Array.isArray(allProducts)
@@ -143,14 +144,14 @@ const Product = () => {
 
   useEffect(() => {
     if (!user?.id) return;
-    fetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
+    apiFetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
       .then((res) => res.json())
       .then((data) => setWishlistIds(Array.isArray(data) ? data.map((item) => item.productId) : []))
       .catch(() => {});
   }, [user?.id]);
 
   const loadReviews = async () => {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/product/${productId}/reviews?sortBy=${reviewSortBy}`
     );
     if (!response.ok) throw new Error("Failed to load reviews");
@@ -217,7 +218,7 @@ const Product = () => {
     const params = new URLSearchParams({ userId: user.id, productId: product.id });
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
+      const response = await apiFetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
       if (response.ok) {
         setWishlistIds((prev) =>
           isAdded ? prev.filter((id) => id !== product.id) : [...prev, product.id]
@@ -252,7 +253,7 @@ const Product = () => {
         formData.append("photo", reviewPhoto);
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/product/${product.id}/reviews`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/product/${product.id}/reviews`, {
         method: "POST",
         body: formData,
       });
@@ -723,7 +724,7 @@ const Product = () => {
                       <button
                         type="button"
                         style={{fontSize:"0.8rem",background:"transparent",border:"1px solid var(--border)",borderRadius:"999px",padding:"3px 10px",cursor:"pointer",color:"var(--text-muted)"}}
-                        onClick={() => fetch(`${API_BASE_URL}/api/review/${review.id}/helpful`,{method:"POST"}).then(()=>loadReviews()).catch(()=>{})}
+                        onClick={() => apiFetch(`${API_BASE_URL}/api/review/${review.id}/helpful`,{method:"POST"}).then(()=>loadReviews()).catch(()=>{})}
                       >👍 Helpful ({review.helpfulVotes})</button>
                     </div>
                   </article>

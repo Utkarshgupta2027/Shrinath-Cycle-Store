@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FaBoxOpen, FaArrowLeft, FaMapMarkerAlt, FaCalendarAlt } from "react-icons/fa";
@@ -24,7 +25,7 @@ export default function Orders() {
       return;
     }
 
-    fetch(`${API_BASE_URL}/api/orders/user/${userId}`)
+    apiFetch(`${API_BASE_URL}/api/orders/user/${userId}`)
       .then((res) => {
         if (!res.ok) {
           throw new Error("Failed to fetch orders");

@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FaMapMarkerAlt, FaShoppingBag, FaArrowLeft } from "react-icons/fa";
@@ -29,7 +30,7 @@ function CheckoutPopup() {
       return;
     }
 
-    fetch(`${API_BASE_URL}/api/cart/users/${userId}`)
+    apiFetch(`${API_BASE_URL}/api/cart/users/${userId}`)
       .then((res) => {
         if (!res.ok) {
           throw new Error("Failed to fetch cart");
@@ -65,7 +66,7 @@ function CheckoutPopup() {
         async (pos) => {
           const { latitude, longitude } = pos.coords;
           try {
-            const res = await fetch(
+            const res = await apiFetch(
               `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`
             );
             const data = await res.json();
@@ -130,14 +131,14 @@ function CheckoutPopup() {
 
     setPlacing(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/orders`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/orders`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(order),
       });
 
       if (res.ok) {
-        await fetch(`${API_BASE_URL}/api/cart/clear?userId=${userId}`, {
+        await apiFetch(`${API_BASE_URL}/api/cart/clear?userId=${userId}`, {
           method: "DELETE",
         }).catch(() => {});
 

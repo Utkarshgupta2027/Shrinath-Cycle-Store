@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import { API_BASE_URL } from '../config';
 
 // Backend self-ping also runs every 10 min (ServerKeepAliveScheduler.java).
@@ -13,7 +14,7 @@ const PING_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes — well under Render's 15-
 function pingServer() {
   const url = `${API_BASE_URL}/api/products?size=1`;
 
-  fetch(url, { method: 'GET', cache: 'no-store' })
+  apiFetch(url, { method: 'GET', cache: 'no-store' })
     .then((res) => {
       if (res.ok) {
         console.debug('[KeepAlive] Server ping successful ✓', new Date().toLocaleTimeString());

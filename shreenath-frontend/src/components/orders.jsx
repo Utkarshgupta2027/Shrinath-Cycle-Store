@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useCallback } from "react";
 import { API_BASE_URL } from "../config";
 import { useNavigate } from "react-router-dom";
@@ -96,7 +97,7 @@ export default function Orders() {
   const fetchOrders = useCallback(() => {
     if (!userId) return;
     setLoading(true);
-    fetch(`${API_BASE_URL}/api/orders/user/${userId}`, {
+    apiFetch(`${API_BASE_URL}/api/orders/user/${userId}`, {
       headers: getAuthHeaders(),
     })
       .then((res) => {
@@ -128,7 +129,7 @@ export default function Orders() {
     closeDialog();
     setActionLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/cancel`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/orders/${orderId}/cancel`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason }),
@@ -161,7 +162,7 @@ export default function Orders() {
 
     setActionLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/address`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/orders/${orderId}/address`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ address: newAddress }),
@@ -195,7 +196,7 @@ export default function Orders() {
 
   const downloadInvoice = async (orderId) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/invoice`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/orders/${orderId}/invoice`, {
         headers: getAuthHeaders(),
       });
       if (!res.ok) { showError("Invoice Error", "Failed to generate invoice."); return; }
@@ -218,7 +219,7 @@ export default function Orders() {
 
     setActionLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/return-exchange`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/orders/${orderId}/return-exchange`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

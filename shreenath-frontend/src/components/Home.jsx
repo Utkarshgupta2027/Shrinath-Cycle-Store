@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useRef, useCallback, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -218,7 +219,7 @@ function Home() {
       : `${API_BASE_URL}/api/products`;
     setSearchLoading(true);
     setProductFetchError(false);
-    fetch(url)
+    apiFetch(url)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -267,7 +268,7 @@ function Home() {
 
   // Fetch featured brands for homepage (Feature 14)
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/brands/featured`)
+    apiFetch(`${API_BASE_URL}/api/brands/featured`)
       .then(res => res.ok ? res.json() : [])
       .then(data => setBrands(Array.isArray(data) ? data : []))
       .catch(() => { });
@@ -276,7 +277,7 @@ function Home() {
   // Fetch wishlist
   useEffect(() => {
     if (!user?.id) return;
-    fetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
+    apiFetch(`${API_BASE_URL}/api/wishlist/${user.id}`)
       .then((res) => res.json())
       .then((data) => setWishlistIds(data.map((item) => item.productId)))
       .catch(() => { });
@@ -369,7 +370,7 @@ function Home() {
     const method = isAdded ? "DELETE" : "POST";
     const params = new URLSearchParams({ userId: user.id, productId });
     try {
-      const res = await fetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
+      const res = await apiFetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
       if (res.ok) {
         setWishlistIds((prev) => isAdded ? prev.filter((id) => id !== productId) : [...prev, productId]);
         showToast(isAdded ? "💔 Removed from wishlist" : "❤️ Added to wishlist!");

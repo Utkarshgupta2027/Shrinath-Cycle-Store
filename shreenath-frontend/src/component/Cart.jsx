@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import { useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../config";
 import { FaTrash, FaPlus, FaMinus, FaArrowLeft } from "react-icons/fa";

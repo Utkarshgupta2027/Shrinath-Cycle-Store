@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import { Link, useNavigate } from "react-router-dom";
 import {
   FaArrowLeft,

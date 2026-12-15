@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import { API_BASE_URL } from '../config';
 
 /**
@@ -22,7 +23,7 @@ const PRECACHE_URLS = [
  */
 async function warmUrl(url) {
   try {
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method: 'GET',
       // Allow SW to intercept and cache this response
       cache: 'default',

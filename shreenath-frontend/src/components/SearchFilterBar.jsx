@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useState, useCallback, useEffect } from "react";
 import { API_BASE_URL } from "../config";
 import {
@@ -45,7 +46,7 @@ export default function SearchFilterBar({ onFilterChange, totalResults, initialK
   const [brandOptions, setBrandOptions] = useState([]);
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/brands`)
+    apiFetch(`${API_BASE_URL}/api/brands`)
       .then(res => res.ok ? res.json() : [])
       .then(data => setBrandOptions(Array.isArray(data) ? data.map(b => b.name) : []))
       .catch(() => setBrandOptions(["Hero", "Atlas", "Hercules", "Firefox", "Montra", "Avon"]));

@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useState } from "react";
 import { API_BASE_URL } from "../config";
 import { FaBell, FaTimes, FaEnvelope, FaCheckCircle } from "react-icons/fa";
@@ -17,7 +18,7 @@ export default function NotifyMeModal({ product, onClose }) {
     if (!email.trim()) return;
     setStatus("loading");
     try {
-      const res = await fetch(`${API_BASE}/products/${product.id}/notify-restock`, {
+      const res = await apiFetch(`${API_BASE}/products/${product.id}/notify-restock`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), userId: user?.id || null }),

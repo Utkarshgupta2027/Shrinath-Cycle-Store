@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import { useNavigate, Link, useLocation } from "react-router-dom";
@@ -25,7 +26,7 @@ export default function Login() {
     setMsg("Logging in...");
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/signin`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/auth/signin`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

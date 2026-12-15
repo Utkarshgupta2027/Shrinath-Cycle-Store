@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import "./UpdateProduct.css";
 import { API_BASE_URL } from "../config";
 import { getAuthHeaders, getStoredUser, isAdminUser } from "../utils/auth";

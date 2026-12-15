@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useContext, useState, useEffect } from "react";
 import AppContext from "../Context/Context";
 // import "./CheckoutPopup.css";
@@ -25,7 +26,7 @@ function MakePayment() {
           const { latitude, longitude } = pos.coords;
 
           try {
-            const res = await fetch(
+            const res = await apiFetch(
               `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`
             );
             const data = await res.json();

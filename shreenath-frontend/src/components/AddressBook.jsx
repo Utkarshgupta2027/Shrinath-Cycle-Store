@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useCallback, useEffect, useState } from "react";
 import { API_BASE_URL } from "../config";
 import { useNavigate } from "react-router-dom";
@@ -48,7 +49,7 @@ export default function AddressBook() {
     if (!userId) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/addresses`, { headers: getAuthHeaders() });
+      const res = await apiFetch(`${API_BASE}/addresses`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         setAddresses(Array.isArray(data) ? data : []);
@@ -81,7 +82,7 @@ export default function AddressBook() {
       setPinLoading(true);
       try {
         // First check serviceability from our backend
-        const svcRes = await fetch(`${API_BASE}/shipping/check-pincode?pincode=${pin}`);
+        const svcRes = await apiFetch(`${API_BASE}/shipping/check-pincode?pincode=${pin}`);
         const svcData = svcRes.ok ? await svcRes.json() : null;
 
         if (svcData?.serviceable) {
@@ -89,7 +90,7 @@ export default function AddressBook() {
           if (svcData.city) setForm((prev) => ({ ...prev, city: svcData.city, state: svcData.state }));
         } else {
           // Try India Post API for city/state auto-fill even if not serviceable
-          const ipRes = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+          const ipRes = await apiFetch(`https://api.postalpincode.in/pincode/${pin}`);
           const ipData = ipRes.ok ? await ipRes.json() : null;
           const post = ipData?.[0]?.PostOffice?.[0];
           if (post) {
@@ -164,13 +165,13 @@ export default function AddressBook() {
       const payload = { ...form };
       let res;
       if (editingId) {
-        res = await fetch(`${API_BASE}/addresses/${editingId}`, {
+        res = await apiFetch(`${API_BASE}/addresses/${editingId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json", ...getAuthHeaders() },
           body: JSON.stringify(payload),
         });
       } else {
-        res = await fetch(`${API_BASE}/addresses`, {
+        res = await apiFetch(`${API_BASE}/addresses`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...getAuthHeaders() },
           body: JSON.stringify(payload),
@@ -195,7 +196,7 @@ export default function AddressBook() {
     if (!window.confirm("Delete this address?")) return;
     setActionId(id);
     try {
-      const res = await fetch(`${API_BASE}/addresses/${id}`, {
+      const res = await apiFetch(`${API_BASE}/addresses/${id}`, {
         method: "DELETE",
         headers: getAuthHeaders(),
       });
@@ -215,7 +216,7 @@ export default function AddressBook() {
   const handleSetDefault = async (id) => {
     setActionId(id);
     try {
-      const res = await fetch(`${API_BASE}/addresses/${id}/default`, {
+      const res = await apiFetch(`${API_BASE}/addresses/${id}/default`, {
         method: "PUT",
         headers: getAuthHeaders(),
       });

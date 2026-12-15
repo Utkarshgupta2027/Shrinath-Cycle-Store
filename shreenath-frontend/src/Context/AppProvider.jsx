@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useCallback } from "react";
 import { API_BASE_URL } from "../config";
 import AppContext from "./Context";
@@ -53,7 +54,7 @@ const AppProvider = ({ children }) => {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/cart/users/${currentUserId}`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/cart/users/${currentUserId}`, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("token")}`
         }
@@ -95,7 +96,7 @@ const AppProvider = ({ children }) => {
             productId: String(item.id),
             quantity: String(item.quantity)
           });
-          await fetch(`${API_BASE_URL}/api/cart/add?${params}`, {
+          await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${token}`
@@ -133,7 +134,7 @@ const AppProvider = ({ children }) => {
     if (!token) return;
 
     const fetchUserData = async (accessToken) => {
-      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+      const response = await apiFetch(`${API_BASE_URL}/api/auth/me`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!response.ok) throw Object.assign(new Error("auth"), { status: response.status });
@@ -150,27 +151,6 @@ const AppProvider = ({ children }) => {
       };
     };
 
-    const tryRefreshToken = async () => {
-      const refreshToken = localStorage.getItem("refreshToken");
-      if (!refreshToken) return null;
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken }),
-        });
-        if (!res.ok) return null;
-        const data = await res.json();
-        if (data.token) {
-          localStorage.setItem("token", data.token);
-          return data.token;
-        }
-      } catch (_) {
-        // Network error — fall through to logout
-      }
-      return null;
-    };
-
     const verifyUser = async () => {
       try {
         const normalized = await fetchUserData(token);
@@ -178,19 +158,8 @@ const AppProvider = ({ children }) => {
         setStoredUser(normalized);
       } catch (err) {
         if (err.status === 401 || err.status === 403) {
-          // Access token expired — try to refresh silently
-          const newToken = await tryRefreshToken();
-          if (newToken) {
-            try {
-              const normalized = await fetchUserData(newToken);
-              setUser(normalized);
-              setStoredUser(normalized);
-            } catch (_) {
-              logout();
-            }
-          } else {
-            logout();
-          }
+          // The shared fetch adapter has already attempted the refresh once.
+          logout();
         } else {
           console.error("Failed to verify user token", err);
         }
@@ -208,7 +177,7 @@ const AppProvider = ({ children }) => {
           productId: String(product.id),
           quantity: String(quantity)
         });
-        const response = await fetch(`${API_BASE_URL}/api/cart/add?${params}`, {
+        const response = await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`
@@ -261,7 +230,7 @@ const AppProvider = ({ children }) => {
           productId: String(productId),
           quantity: String(quantity)
         });
-        const response = await fetch(`${API_BASE_URL}/api/cart/update?${params}`, {
+        const response = await apiFetch(`${API_BASE_URL}/api/cart/update?${params}`, {
           method: "PUT",
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`
@@ -303,7 +272,7 @@ const AppProvider = ({ children }) => {
           userId: String(user.id),
           productId: String(productId)
         });
-        const response = await fetch(`${API_BASE_URL}/api/cart/remove?${params}`, {
+        const response = await apiFetch(`${API_BASE_URL}/api/cart/remove?${params}`, {
           method: "DELETE",
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`
@@ -337,7 +306,7 @@ const AppProvider = ({ children }) => {
         const params = new URLSearchParams({
           userId: String(user.id)
         });
-        const response = await fetch(`${API_BASE_URL}/api/cart/clear?${params}`, {
+        const response = await apiFetch(`${API_BASE_URL}/api/cart/clear?${params}`, {
           method: "DELETE",
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`

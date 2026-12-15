@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 /**
  * analytics.js — Lightweight visitor tracking utility
  *
@@ -75,7 +76,7 @@ export async function trackPageView(path, explicitUserId) {
     ? explicitUserId
     : (getStoredUser()?.id ?? null);
   try {
-    await fetch(`${ANALYTICS_URL}/event`, {
+    await apiFetch(`${ANALYTICS_URL}/event`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -99,7 +100,7 @@ export async function trackPageView(path, explicitUserId) {
 export async function trackOrderPlaced() {
   const user = getStoredUser();
   try {
-    await fetch(`${ANALYTICS_URL}/event`, {
+    await apiFetch(`${ANALYTICS_URL}/event`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -126,7 +127,7 @@ export async function trackSearch(query, resultCount) {
   if (!query || query.trim().length < 2) return; // ignore single chars
   const user = getStoredUser();
   try {
-    await fetch(`${ANALYTICS_URL}/search`, {
+    await apiFetch(`${ANALYTICS_URL}/search`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

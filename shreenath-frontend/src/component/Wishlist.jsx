@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { FaTrash, FaShoppingCart, FaHeart, FaArrowLeft } from "react-icons/fa";
@@ -31,7 +32,7 @@ export default function Wishlist() {
     setLoading(true);
     setError("");
 
-    fetch(`${API_BASE_URL}/api/wishlist/${userId}`)
+    apiFetch(`${API_BASE_URL}/api/wishlist/${userId}`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch wishlist");
         return res.json();
@@ -49,7 +50,7 @@ export default function Wishlist() {
     }
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${API_BASE_URL}/api/wishlist/remove?userId=${user.id}&productId=${productId}`,
         { method: "DELETE" }
       );
@@ -77,7 +78,7 @@ export default function Wishlist() {
 
     try {
       const params = new URLSearchParams({ userId: user.id, productId, quantity: 1 });
-      const res = await fetch(`${API_BASE_URL}/api/cart/add?${params}`, {
+      const res = await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
         method: "POST",
       });
 

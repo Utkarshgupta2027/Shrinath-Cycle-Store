@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import { useNavigate } from "react-router-dom";
@@ -79,7 +80,7 @@ function CheckoutPopup() {
   const loadSavedAddresses = useCallback(async () => {
     if (!userId) return;
     try {
-      const res = await fetch(`${API_BASE}/addresses`, {
+      const res = await apiFetch(`${API_BASE}/addresses`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       });
       if (res.ok) {
@@ -164,7 +165,7 @@ function CheckoutPopup() {
       return;
     }
     try {
-      const res = await fetch(`${API_BASE}/cart/summary?${new URLSearchParams({ userId, couponCode: code || "" })}`);
+      const res = await apiFetch(`${API_BASE}/cart/summary?${new URLSearchParams({ userId, couponCode: code || "" })}`);
       const data = res.ok ? await res.json() : null;
       if (!data) throw new Error("Summary unavailable");
       setSummary(data);
@@ -175,7 +176,7 @@ function CheckoutPopup() {
       const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
       try {
         if (code) {
-          const valRes = await fetch(`${API_BASE}/coupon/validate`, {
+          const valRes = await apiFetch(`${API_BASE}/coupon/validate`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ code, userId, subtotal }),
@@ -209,7 +210,7 @@ function CheckoutPopup() {
       setLoadingCart(false);
       return;
     }
-    fetch(`${API_BASE}/cart/users/${userId}`)
+    apiFetch(`${API_BASE}/cart/users/${userId}`)
       .then((res) => { if (!res.ok) throw new Error("Failed to fetch cart"); return res.json(); })
       .then((data) => {
         const items = normalizeCartItems(data);
@@ -231,15 +232,15 @@ function CheckoutPopup() {
     const timer = setTimeout(async () => {
       setPinLoading(true);
       try {
-        const svcRes = await fetch(`${API_BASE}/shipping/check-pincode?pincode=${pin}`);
+        const svcRes = await apiFetch(`${API_BASE}/shipping/check-pincode?pincode=${pin}`);
         const svcData = svcRes.ok ? await svcRes.json() : null;
         if (svcData?.serviceable) {
           setPinStatus({ serviceable: true, city: svcData.city, state: svcData.state });
           if (svcData.city) setAddressForm((prev) => ({ ...prev, city: prev.city || svcData.city, state: prev.state || svcData.state }));
           
-          const stdRes = await fetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=standard`);
+          const stdRes = await apiFetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=standard`);
           const stdData = stdRes.ok ? await stdRes.json() : null;
-          const expRes = await fetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=express`);
+          const expRes = await apiFetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=express`);
           const expData = expRes.ok ? await expRes.json() : null;
           
           setDynamicCharges({
@@ -250,7 +251,7 @@ function CheckoutPopup() {
           setPinStatus({ serviceable: false });
           setDynamicCharges({ standard: null, express: null });
           // Still try India Post for city/state autofill
-          const ipRes = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+          const ipRes = await apiFetch(`https://api.postalpincode.in/pincode/${pin}`);
           const ipData = ipRes.ok ? await ipRes.json() : null;
           const post = ipData?.[0]?.PostOffice?.[0];
           if (post) setAddressForm((prev) => ({ ...prev, city: prev.city || post.District || post.Name || "", state: prev.state || post.State || "" }));
@@ -284,9 +285,9 @@ function CheckoutPopup() {
       const existingBackendId = typeof selectedAddressId === "number" ? selectedAddressId : null;
       const headers = { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` };
       if (existingBackendId) {
-        await fetch(`${API_BASE}/addresses/${existingBackendId}`, { method: "PUT", headers, body: JSON.stringify(addressForm) });
+        await apiFetch(`${API_BASE}/addresses/${existingBackendId}`, { method: "PUT", headers, body: JSON.stringify(addressForm) });
       } else {
-        await fetch(`${API_BASE}/addresses`, { method: "POST", headers, body: JSON.stringify(addressForm) });
+        await apiFetch(`${API_BASE}/addresses`, { method: "POST", headers, body: JSON.stringify(addressForm) });
       }
     } catch { /* non-blocking */ }
   };
@@ -297,7 +298,7 @@ function CheckoutPopup() {
       async (pos) => {
         const { latitude, longitude } = pos.coords;
         try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`);
+          const res = await apiFetch(`https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`);
           const data = await res.json();
           const addr = data.address || {};
           setAddressForm((prev) => ({
@@ -365,7 +366,7 @@ function CheckoutPopup() {
 
     setPlacing(true);
     try {
-      const res = await fetch(`${API_BASE}/orders${userId ? "" : "/guest"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order) });
+      const res = await apiFetch(`${API_BASE}/orders${userId ? "" : "/guest"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order) });
       if (res.ok) {
         const placedOrder = await res.json().catch(() => null);
         await clearCart().catch(() => {});

@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { API_BASE_URL } from "../config";

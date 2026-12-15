@@ -1,3 +1,4 @@
+import apiFetch from "../api/apiFetch";
 import React, { useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -202,7 +203,7 @@ function MakePayment() {
       const pincode = match ? match[0] : "";
       const deliveryOption = orderFromState.deliveryOption || "standard";
       if (pincode && pincode.length === 6) {
-        fetch(`${API_BASE}/shipping/shipping-charge?pincode=${pincode}&deliveryOption=${deliveryOption}`)
+        apiFetch(`${API_BASE}/shipping/shipping-charge?pincode=${pincode}&deliveryOption=${deliveryOption}`)
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (data && data.charge !== undefined) {
@@ -283,7 +284,7 @@ function MakePayment() {
       setSelectedSavedMethod(normalizedMethods[0].id);
     }
 
-    fetch(`${API_BASE}/cart/users/${userId}`)
+    apiFetch(`${API_BASE}/cart/users/${userId}`)
       .then((res) => {
         if (!res.ok) throw new Error("Could not load cart");
         return res.json();
@@ -498,7 +499,7 @@ function MakePayment() {
             : `${orderFromState.address} | Payment: ${paymentStatus.method}`
         };
 
-        fetch(`${API_BASE}/payments/create`, {
+        apiFetch(`${API_BASE}/payments/create`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ order: finalOrder }),
@@ -551,7 +552,7 @@ function MakePayment() {
                   },
                   handler: function (response) {
                     setLoadingMessage("Verifying secure payment transaction...");
-                    fetch(`${API_BASE}/payments/verify`, {
+                    apiFetch(`${API_BASE}/payments/verify`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
@@ -583,7 +584,7 @@ function MakePayment() {
               });
             });
           } else {
-            return fetch(`${API_BASE}/payments/verify`, {
+            return apiFetch(`${API_BASE}/payments/verify`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({

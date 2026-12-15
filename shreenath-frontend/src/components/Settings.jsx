@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "../config";
-import axios from "axios";
+import axios from "../api/axiosInstance";
 import { Link, useNavigate } from "react-router-dom";
 import {
   FaBell,
