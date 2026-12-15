@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useContext } from "react";
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
 
 import AppProvider from "./Context/AppProvider";
+import { PwaInstallProvider } from "./Context/PwaInstallContext";
 import AppContext from "./Context/Context";
 import { THEME_EVENT, syncThemeFromStorage } from "./utils/theme";
 import { trackPageView } from "./utils/analytics";
@@ -142,9 +143,11 @@ function AppLayout() {
 function App() {
   return (
     <AppProvider>
-      <Router>
-        <AppLayout />
-      </Router>
+      <PwaInstallProvider>
+        <Router>
+          <AppLayout />
+        </Router>
+      </PwaInstallProvider>
     </AppProvider>
   );
 }

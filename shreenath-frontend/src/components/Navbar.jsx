@@ -21,6 +21,7 @@ import {
 import logo from "../assets/images/logo.png";
 import { getStoredUser, isAdminUser } from "../utils/auth";
 import AppContext from "../Context/Context";
+import { usePwaInstall } from "../Context/PwaInstallContext";
 import "../styles/components/Navbar.css";
 
 const SHOP_CATEGORIES = ["Bicycle", "Parts", "Accessories", "New Arrivals", "Tools"];
@@ -33,10 +34,7 @@ const Navbar = () => {
   const [showShopMenu, setShowShopMenu] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  // PWA install
-  const [pwaPrompt, setPwaPrompt] = useState(null);
-  const [pwaInstalled, setPwaInstalled] = useState(false);
-  const [pwaInstalling, setPwaInstalling] = useState(false);
+  const { canInstall, isInstalled: pwaInstalled, isInstalling: pwaInstalling, install: handlePwaInstall } = usePwaInstall();
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout, cartCount } = useContext(AppContext);
@@ -49,64 +47,6 @@ const Navbar = () => {
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  // PWA install prompt
-  useEffect(() => {
-    // Check all known installation signals
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      window.matchMedia("(display-mode: fullscreen)").matches ||
-      window.matchMedia("(display-mode: minimal-ui)").matches ||
-      navigator.standalone === true;
-    const wasInstalled = localStorage.getItem("pwa-installed") === "true";
-
-    if (isStandalone || wasInstalled) {
-      setPwaInstalled(true);
-      return;
-    }
-
-    // Use getInstalledRelatedApps() if supported (Chrome 85+) to detect
-    // installation even when localStorage has been cleared.
-    if ("getInstalledRelatedApps" in navigator) {
-      navigator.getInstalledRelatedApps().then((apps) => {
-        if (apps && apps.length > 0) {
-          localStorage.setItem("pwa-installed", "true");
-          setPwaInstalled(true);
-        }
-      }).catch(() => {});
-    }
-
-    const onPrompt = (e) => { e.preventDefault(); setPwaPrompt(e); };
-    const onInstalled = () => {
-      localStorage.setItem("pwa-installed", "true");
-      setPwaInstalled(true);
-      setPwaPrompt(null);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
-  }, []);
-
-  const handlePwaInstall = async () => {
-    if (!pwaPrompt || pwaInstalling) return;
-    setPwaInstalling(true);
-    pwaPrompt.prompt();
-    try {
-      const { outcome } = await pwaPrompt.userChoice;
-      if (outcome === "accepted") {
-        localStorage.setItem("pwa-installed", "true");
-        setPwaInstalled(true);
-        setPwaPrompt(null);
-      }
-    } catch (err) {
-      console.error("Install failed:", err);
-    } finally {
-      setPwaInstalling(false);
-    }
-  };
 
   // Fetch wishlist count — only re-fetch when user changes or on wishlist page
   useEffect(() => {
@@ -201,7 +141,7 @@ const Navbar = () => {
           </a>
 
           {/* PWA Install button — desktop: only show when not installed AND prompt is available */}
-          {!pwaInstalled && pwaPrompt && (
+          {!pwaInstalled && canInstall && (
             <button
               className={`nav-install-btn${pwaInstalling ? " nav-install-btn--loading" : ""}`}
               onClick={handlePwaInstall}
@@ -420,7 +360,7 @@ const Navbar = () => {
             )}
 
             {/* PWA Install — mobile drawer: only show when not installed AND prompt is available */}
-            {!pwaInstalled && pwaPrompt && (
+            {!pwaInstalled && canInstall && (
               <button
                 className="mobile-install-btn"
                 onClick={() => { handlePwaInstall(); setMobileOpen(false); }}
