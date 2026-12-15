@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const PwaInstallContext = createContext(null);
 
@@ -14,6 +14,7 @@ export function PwaInstallProvider({ children }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(isAppInstalled);
   const [isInstalling, setIsInstalling] = useState(false);
+  const installingRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -30,7 +31,7 @@ export function PwaInstallProvider({ children }) {
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
-    if (!isAppInstalled() && "getInstalledRelatedApps" in navigator) {
+    if (!isAppInstalled() && typeof navigator.getInstalledRelatedApps === "function") {
       navigator.getInstalledRelatedApps().then((apps) => {
         if (mounted && apps?.length) handleAppInstalled();
       }).catch(() => {});
@@ -44,9 +45,10 @@ export function PwaInstallProvider({ children }) {
   }, []);
 
   const install = useCallback(async () => {
-    if (!deferredPrompt || isInstalled || isInstalling) return;
+    if (!deferredPrompt || isInstalled || isInstalling || installingRef.current) return;
 
     const prompt = deferredPrompt;
+    installingRef.current = true;
     setDeferredPrompt(null);
     setIsInstalling(true);
     try {
@@ -59,6 +61,7 @@ export function PwaInstallProvider({ children }) {
     } catch (error) {
       console.error("PWA installation prompt failed:", error);
     } finally {
+      installingRef.current = false;
       setIsInstalling(false);
     }
   }, [deferredPrompt, isInstalled, isInstalling]);
