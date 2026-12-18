@@ -47,8 +47,13 @@ const AppProvider = ({ children }) => {
     return initial.reduce((acc, item) => acc + (item.quantity || 1), 0);
   });
 
+  const [cartError, setCartError] = useState(false);
+  const cartRequest = React.useRef(0);
+
   // Fetch cart
   const fetchCart = useCallback(async (currentUserId = user?.id) => {
+    const request = ++cartRequest.current;
+    setCartError(false);
     if (!currentUserId) {
       const guestItems = getGuestCart();
       setCart(guestItems);
@@ -58,8 +63,9 @@ const AppProvider = ({ children }) => {
 
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/cart/users/${currentUserId}`);
-      if (response.ok) {
-        const data = await response.json();
+      if (!response.ok) throw new Error("Cart unavailable");
+      const data = await response.json();
+      if (request === cartRequest.current) {
         if (data?.items) {
           const normalized = data.items.map(item => ({
             ...item.product,
@@ -75,7 +81,7 @@ const AppProvider = ({ children }) => {
         }
       }
     } catch (err) {
-      console.error("Failed to fetch cart from server", err);
+      if (request === cartRequest.current) setCartError(true);
     }
   }, [user?.id]);
 
@@ -88,6 +94,7 @@ const AppProvider = ({ children }) => {
   const mergeCart = async (userId) => {
     const guestItems = getGuestCart();
     if (guestItems.length > 0) {
+      const remaining = [];
       for (const item of guestItems) {
         try {
           const params = new URLSearchParams({
@@ -95,14 +102,16 @@ const AppProvider = ({ children }) => {
             productId: String(item.id),
             quantity: String(item.quantity)
           });
-          await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
+          const response = await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
             method: "POST"
           });
-        } catch (err) {
-          console.error("Failed to merge item to database cart", err);
+          if (!response.ok) remaining.push(item);
+        } catch {
+          remaining.push(item);
         }
       }
-      localStorage.removeItem("guest_cart");
+      if (remaining.length) saveGuestCart(remaining);
+      else localStorage.removeItem("guest_cart");
     }
     await fetchCart(userId);
   };
@@ -305,8 +314,10 @@ const AppProvider = ({ children }) => {
     <AppContext.Provider
       value={{
         user,
+        updateUser: setUser,
         cart,
         cartCount,
+        cartError,
         fetchCart,
         addToCart,
         updateQuantity,

@@ -1,3 +1,4 @@
+import useListRequest from "../api/useListRequest";
 import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
@@ -40,8 +41,6 @@ import {
 } from "react-icons/fa";
 
 import normalCycle from "../assets/images/normal.webp";
-import rangerCycle from "../assets/images/ranger.webp";
-import ladiesCycle from "../assets/images/ladies.webp";
 import accessoriesImage from "../assets/images/accesories.png";
 
 const COLOR_OPTIONS = ["Matte Black", "Racing Red", "Ocean Blue"];
@@ -81,8 +80,6 @@ const Product = () => {
   const isAdmin = isAdminUser(user);
 
   const [product, setProduct] = useState(null);
-  const [reviews, setReviews] = useState([]);
-  const [relatedProducts, setRelatedProducts] = useState([]);
   const [wishlistIds, setWishlistIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -90,6 +87,12 @@ const Product = () => {
   const [reviewPhoto, setReviewPhoto] = useState(null);
   const [reviewPhotoPreview, setReviewPhotoPreview] = useState("");
   const [reviewSortBy, setReviewSortBy] = useState("NEWEST");
+  const { items: reviews, status: reviewsStatus, retry: loadReviews } =
+    useListRequest(`${API_BASE_URL}/api/product/${productId}/reviews?sortBy=${reviewSortBy}`);
+  const { items: catalog, status: relatedStatus, retry: reloadRelated } =
+    useListRequest(`${API_BASE_URL}/api/products`);
+  const relatedProducts = catalog.filter(item => Number(item.id) !== Number(productId) &&
+    (item.category === product?.category || item.brand === product?.brand)).slice(0, 4);
   const [reviewStatus, setReviewStatus] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
   const [activeImage, setActiveImage] = useState("");
@@ -101,6 +104,7 @@ const Product = () => {
   const [actionMessage, setActionMessage] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
     const getProduct = async () => {
       try {
         setLoading(true);
@@ -108,39 +112,25 @@ const Product = () => {
           throw new Error("No Product ID found in URL");
         }
 
-        const data = await fetchProductById(productId);
+        const data = await fetchProductById(productId, controller.signal);
+        if (controller.signal.aborted) return;
         setProduct(data);
         setActiveImage(getImageUrl(data.id));
         // GA4: track product view after data loads
         gaTrackProductView(data);
 
-        const reviewResponse = await apiFetch(
-          `${API_BASE_URL}/api/product/${productId}/reviews?sortBy=${reviewSortBy}`
-        );
-        const reviewData = reviewResponse.ok ? await reviewResponse.json() : [];
-        setReviews(Array.isArray(reviewData) ? reviewData : []);
-
-        const productsResponse = await apiFetch(`${API_BASE_URL}/api/products`);
-        const allProducts = productsResponse.ok ? await productsResponse.json() : [];
-        setRelatedProducts(
-          Array.isArray(allProducts)
-            ? allProducts
-                .filter((item) => Number(item.id) !== Number(productId))
-                .filter((item) => item.category === data.category || item.brand === data.brand)
-                .slice(0, 4)
-            : []
-        );
         setError(null);
       } catch (err) {
-        console.error("Fetch error:", err);
+        if (controller.signal.aborted) return;
         setError("Could not load product. Check if backend is running.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     getProduct();
-  }, [productId, reviewSortBy]);
+    return () => controller.abort();
+  }, [productId]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -149,15 +139,6 @@ const Product = () => {
       .then((data) => setWishlistIds(Array.isArray(data) ? data.map((item) => item.productId) : []))
       .catch(() => {});
   }, [user?.id]);
-
-  const loadReviews = async () => {
-    const response = await apiFetch(
-      `${API_BASE_URL}/api/product/${productId}/reviews?sortBy=${reviewSortBy}`
-    );
-    if (!response.ok) throw new Error("Failed to load reviews");
-    const data = await response.json();
-    setReviews(Array.isArray(data) ? data : []);
-  };
 
   const handleDelete = async () => {
     if (!product || !confirmAction(`Delete ${product.name}?`)) {
@@ -219,12 +200,11 @@ const Product = () => {
 
     try {
       const response = await apiFetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
-      if (response.ok) {
-        setWishlistIds((prev) =>
-          isAdded ? prev.filter((id) => id !== product.id) : [...prev, product.id]
-        );
-        setActionMessage(isAdded ? "Removed from wishlist." : "Added to wishlist.");
-      }
+      if (!response.ok) throw new Error("Wishlist update failed");
+      setWishlistIds((prev) =>
+        isAdded ? prev.filter((id) => id !== product.id) : [...prev, product.id]
+      );
+      setActionMessage(isAdded ? "Removed from wishlist." : "Added to wishlist.");
     } catch {
       setActionMessage("Wishlist update failed. Please try again.");
     }
@@ -604,6 +584,7 @@ const Product = () => {
           </aside>
         </section>
 
+        {relatedStatus === "error" && <p role="alert">Related products unavailable. <button onClick={reloadRelated}>Retry</button></p>}
         {relatedProducts.length > 0 && (
           <section className="related-section">
             <div className="section-title-row">
@@ -701,7 +682,9 @@ const Product = () => {
             </div>
 
             <div className="review-list">
-              {reviews.length > 0 ? (
+              {reviewsStatus === "loading" ? <p>Loading reviews...</p> : reviewsStatus === "error" ? (
+                <p role="alert">Could not load reviews. <button onClick={loadReviews}>Retry</button></p>
+              ) : reviews.length > 0 ? (
                 reviews.map((review) => (
                   <article className="review-card" key={review.id}>
                     <div className="review-card-top">
@@ -718,7 +701,7 @@ const Product = () => {
                     </div>
                     <p>{review.comment}</p>
                     {review.hasPhoto && (
-                      <img src={`${API_BASE_URL}/api/review/${review.id}/photo`} alt="Customer photo" style={{marginTop:"0.5rem",maxHeight:"160px",borderRadius:"10px",objectFit:"cover"}} />
+                      <img src={`${API_BASE_URL}/api/review/${review.id}/photo`} alt="Customer review" style={{marginTop:"0.5rem",maxHeight:"160px",borderRadius:"10px",objectFit:"cover"}} />
                     )}
                     <div style={{display:"flex",alignItems:"center",gap:"0.75rem",marginTop:"0.5rem"}}>
                       <button

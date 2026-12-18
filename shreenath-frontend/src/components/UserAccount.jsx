@@ -1,6 +1,6 @@
 import AppContext from "../Context/Context";
 import useListRequest from "../api/useListRequest";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { API_BASE_URL } from "../config";
 import axios from "../api/axiosInstance";
 import { Link, useNavigate } from "react-router-dom";
@@ -16,14 +16,12 @@ import {
   FaLock,
   FaMapMarkerAlt,
   FaPhoneAlt,
-  FaPlus,
   FaQuestionCircle,
   FaRedoAlt,
   FaShieldAlt,
   FaShippingFast,
   FaSignInAlt,
   FaSignOutAlt,
-  FaTrash,
   FaUndoAlt,
   FaUserCircle,
   FaUserShield,
@@ -31,7 +29,6 @@ import {
 import {
   setAccessToken,
   getAuthHeaders,
-  getStoredUser,
   isAdminUser,
   normalizeStoredUser,
   readStoredJson,
@@ -59,14 +56,11 @@ const getErrorMessage = (error, fallback) => {
 
 export default function UserAccount() {
   const navigate = useNavigate();
-  const { logout } = React.useContext(AppContext);
-  const [user, setUser] = useState(() => normalizeStoredUser(getStoredUser()));
+  const { logout, user, updateUser } = React.useContext(AppContext);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [showProfileForm, setShowProfileForm] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [editingAddressId, setEditingAddressId] = useState(null);
-  const [addresses, setAddresses] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [notifications, setNotifications] = useState({
     orderUpdates: true,
@@ -83,34 +77,9 @@ export default function UserAccount() {
     newPassword: "",
     confirmPassword: "",
   });
-  const [addressForm, setAddressForm] = useState({
-    label: "Home",
-    name: "",
-    phone: "",
-    line1: "",
-    city: "",
-    state: "",
-    pincode: "",
-  });
-
   const userId = user?.id;
   const { items: orders, status: ordersStatus, retry: retryOrders } =
     useListRequest(userId ? `${API_BASE}/api/orders/user/${userId}` : null);
-  const defaultAddress = useMemo(
-    () => ({
-      id: "default-store-support",
-      label: "Default",
-      name: user?.name || user?.username || "Customer",
-      phone: user?.phoneNo || user?.phoneNumber || "",
-      line1: "Add your delivery address for faster checkout",
-      city: "Not set",
-      state: "",
-      pincode: "",
-      locked: true,
-    }),
-    [user]
-  );
-
   useEffect(() => {
     if (!user?.id) return;
 
@@ -120,8 +89,6 @@ export default function UserAccount() {
       phoneNumber: user.phoneNo || user.phoneNumber || "",
     });
 
-    const savedAddresses = readStoredList(user.id, "addresses", []);
-    setAddresses(savedAddresses.length ? savedAddresses : [defaultAddress]);
     setPaymentMethods(
       readStoredList(user.id, "payments", [
         { id: "upi", label: "UPI", detail: "Add UPI during checkout", default: true },
@@ -142,7 +109,7 @@ export default function UserAccount() {
     } else {
       setNotifications({ orderUpdates: true, offers: true, priceDrops: true });
     }
-  }, [defaultAddress, user]);
+  }, [user]);
 
   const showSuccess = (text) => {
     setError("");
@@ -156,12 +123,6 @@ export default function UserAccount() {
     setError(text);
     window.clearTimeout(showError.timeoutId);
     showError.timeoutId = window.setTimeout(() => setError(""), 3600);
-  };
-
-  const persistAddresses = (nextAddresses) => {
-    const cleanAddresses = nextAddresses.filter((address) => !address.locked);
-    setAddresses(nextAddresses.length ? nextAddresses : [defaultAddress]);
-    localStorage.setItem(getAccountStorageKey(userId, "addresses"), JSON.stringify(cleanAddresses));
   };
 
   const persistNotifications = (nextNotifications) => {
@@ -195,7 +156,7 @@ export default function UserAccount() {
       );
 
       const nextUser = normalizeStoredUser(response.data.user);
-      setUser(nextUser);
+      updateUser(nextUser);
       setStoredUser(nextUser);
       if (response.data.token) {
         setAccessToken(response.data.token);
@@ -203,18 +164,7 @@ export default function UserAccount() {
       setShowProfileForm(false);
       showSuccess("Profile updated successfully.");
     } catch (err) {
-      const fallbackUser = {
-        ...user,
-        name: profileForm.name.trim(),
-        username: profileForm.name.trim(),
-        email: profileForm.email.trim(),
-        phoneNo: profileForm.phoneNumber.trim(),
-        phoneNumber: profileForm.phoneNumber.trim(),
-      };
-      setUser(fallbackUser);
-      setStoredUser(fallbackUser);
-      setShowProfileForm(false);
-      showError(getErrorMessage(err, "Saved profile locally. Login token may be required for backend update."));
+      showError(getErrorMessage(err, "Could not update profile. Please try again."));
     }
   };
 
@@ -246,58 +196,6 @@ export default function UserAccount() {
     } catch (err) {
       showError(getErrorMessage(err, "Failed to change password."));
     }
-  };
-
-  const handleAddressSubmit = (event) => {
-    event.preventDefault();
-
-    if (!addressForm.name.trim() || !addressForm.phone.trim() || !addressForm.line1.trim()) {
-      showError("Address name, phone, and address line are required.");
-      return;
-    }
-
-    const nextAddress = {
-      ...addressForm,
-      id: editingAddressId || `addr-${Date.now()}`,
-    };
-
-    const unlockedAddresses = addresses.filter((address) => !address.locked);
-    const nextAddresses = editingAddressId
-      ? addresses.map((address) => (address.id === editingAddressId ? nextAddress : address))
-      : [nextAddress, ...unlockedAddresses];
-
-    persistAddresses(nextAddresses);
-    setEditingAddressId(null);
-    setAddressForm({
-      label: "Home",
-      name: "",
-      phone: "",
-      line1: "",
-      city: "",
-      state: "",
-      pincode: "",
-    });
-    showSuccess(editingAddressId ? "Address updated." : "Address added.");
-  };
-
-  const handleEditAddress = (address) => {
-    if (address.locked) return;
-    setEditingAddressId(address.id);
-    setAddressForm({
-      label: address.label || "Home",
-      name: address.name || "",
-      phone: address.phone || "",
-      line1: address.line1 || "",
-      city: address.city || "",
-      state: address.state || "",
-      pincode: address.pincode || "",
-    });
-  };
-
-  const handleDeleteAddress = (addressId) => {
-    const nextAddresses = addresses.filter((address) => address.id !== addressId);
-    persistAddresses(nextAddresses.length ? nextAddresses : [defaultAddress]);
-    showSuccess("Address deleted.");
   };
 
   const latestOrders = orders.slice(0, 3);
@@ -424,38 +322,7 @@ export default function UserAccount() {
             <span>Add, edit, or delete delivery addresses</span>
           </div>
 
-          <form className="account-form address-form" onSubmit={handleAddressSubmit}>
-            <input placeholder="Label e.g. Home" value={addressForm.label} onChange={(e) => setAddressForm((prev) => ({ ...prev, label: e.target.value }))} />
-            <input placeholder="Receiver name" value={addressForm.name} onChange={(e) => setAddressForm((prev) => ({ ...prev, name: e.target.value }))} />
-            <input placeholder="Phone" value={addressForm.phone} onChange={(e) => setAddressForm((prev) => ({ ...prev, phone: e.target.value }))} />
-            <input placeholder="Address line" value={addressForm.line1} onChange={(e) => setAddressForm((prev) => ({ ...prev, line1: e.target.value }))} />
-            <input placeholder="City" value={addressForm.city} onChange={(e) => setAddressForm((prev) => ({ ...prev, city: e.target.value }))} />
-            <input placeholder="State" value={addressForm.state} onChange={(e) => setAddressForm((prev) => ({ ...prev, state: e.target.value }))} />
-            <input placeholder="Pincode" value={addressForm.pincode} onChange={(e) => setAddressForm((prev) => ({ ...prev, pincode: e.target.value }))} />
-            <button className="account-primary-btn" type="submit">
-              <FaPlus /> {editingAddressId ? "Update Address" : "Add New Address"}
-            </button>
-          </form>
-
-          <div className="address-list">
-            {addresses.map((address) => (
-              <div className="address-card" key={address.id}>
-                <div>
-                  <span className="address-label"><FaMapMarkerAlt /> {address.label}</span>
-                  <h3>{address.name}</h3>
-                  <p>{address.line1}</p>
-                  <p>{[address.city, address.state, address.pincode].filter(Boolean).join(", ") || "Location not set"}</p>
-                  <p>{address.phone}</p>
-                </div>
-                {!address.locked && (
-                  <div className="address-actions">
-                    <button onClick={() => handleEditAddress(address)}><FaEdit /> Edit</button>
-                    <button onClick={() => handleDeleteAddress(address.id)}><FaTrash /> Delete</button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          <Link className="account-primary-btn" to="/addresses"><FaMapMarkerAlt /> Manage saved addresses</Link>
         </section>
 
         <section className="account-panel">

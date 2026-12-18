@@ -56,6 +56,8 @@ public class SecurityConfig {
                         "/api/auth/logout"      // Logout (invalidates token server-side)
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET,
+                        "/api/shipping/check-pincode",
+                        "/api/shipping/shipping-charge",
                         "/api/products",
                         "/api/products/search",      // Guest-accessible product search/filter
                         "/api/product/*",

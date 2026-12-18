@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import AppContext from "../Context/Context";
 import "../styles/components/home.css";
 import SearchFilterBar from "./SearchFilterBar";
-import { trackPageView, trackSearch } from "../utils/analytics";
+import { trackSearch } from "../utils/analytics";
 import NotifyMeModal from "./NotifyMeModal";
 import InstallButton from "./InstallButton";
 
@@ -43,8 +43,6 @@ import accesories from "../assets/images/accesories.png";
 import tools from "../assets/images/tools.png";
 import newArrivals from "../assets/images/new_arrivals.png";
 import part from "../assets/images/parts.png";
-import { getStoredUser } from "../utils/auth";
-import storePoster from "../assets/images/store-poster.jpeg";
 
 const HERO_SLIDES = [
   {
@@ -313,10 +311,9 @@ function Home() {
     const params = new URLSearchParams({ userId: user.id, productId });
     try {
       const res = await apiFetch(`${API_BASE_URL}/api/wishlist/${endpoint}?${params}`, { method });
-      if (res.ok) {
-        setWishlistIds((prev) => isAdded ? prev.filter((id) => id !== productId) : [...prev, productId]);
-        showToast(isAdded ? "💔 Removed from wishlist" : "❤️ Added to wishlist!");
-      }
+      if (!res.ok) { showToast("Could not update wishlist."); return; }
+      setWishlistIds((prev) => isAdded ? prev.filter((id) => id !== productId) : [...prev, productId]);
+      showToast(isAdded ? "💔 Removed from wishlist" : "❤️ Added to wishlist!");
     } catch {
       showToast("❌ Network error.");
     }
@@ -399,7 +396,7 @@ function Home() {
     })
     .slice(0, 8);
 
-  const isFilteredView = activeCategory !== "All" || Boolean(searchQuery) || Boolean(activeFilters.keyword);
+  const isFilteredView = activeCategory !== "All" || Object.values(activeFilters).some(Boolean);
   const productsToRender = isFilteredView ? filteredProducts : featuredProducts;
   const sectionTitle = isFilteredView ? "Product Results" : "Featured Products";
   const sectionSubtitle = isFilteredView
@@ -598,7 +595,7 @@ function Home() {
                   key={brand.id}
                   className="filter-pill"
                   onClick={() => {
-                    fetchProducts({ keyword: brand.name });
+                    fetchProducts({ ...activeFilters, brand: brand.name });
                     document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
                   }}
                   style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.6rem 1.25rem", fontSize: "0.9rem" }}
@@ -641,6 +638,7 @@ function Home() {
           </div>
 
           <SearchFilterBar
+            selectedBrandFilter={activeFilters.brand || ""}
             onFilterChange={handleFilterChange}
             totalResults={searchLoading || productFetchError ? undefined : productsToRender.length}
             initialKeyword={searchQuery}

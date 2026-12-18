@@ -10,7 +10,6 @@ import {
   FaDesktop,
   FaEdit,
   FaEnvelope,
-  FaGlobeAsia,
   FaGoogle,
   FaHistory,
   FaKey,
@@ -19,7 +18,6 @@ import {
   FaMapMarkerAlt,
   FaMobileAlt,
   FaMoon,
-  FaPlus,
   FaShieldAlt,
   FaSignOutAlt,
   FaSms,
@@ -31,7 +29,6 @@ import {
 import {
   setAccessToken,
   getAuthHeaders,
-  getStoredUser,
   normalizeStoredUser,
   readStoredJson,
   setStoredUser,
@@ -64,7 +61,6 @@ const defaultSettings = {
   connectedAccounts: {
     google: false,
   },
-  addresses: [],
   paymentMethods: [
     { id: "upi", label: "UPI", detail: "Add UPI during checkout", type: "UPI" },
     { id: "store", label: "Pay at Store", detail: "Available for eligible orders", type: "Offline" },
@@ -75,8 +71,7 @@ const defaultSettings = {
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { logout } = React.useContext(AppContext);
-  const [user, setUser] = useState(() => normalizeStoredUser(getStoredUser()));
+  const { logout, user, updateUser } = React.useContext(AppContext);
   const [settings, setSettings] = useState(defaultSettings);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -84,7 +79,6 @@ export default function Settings() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
-  const [editingAddressId, setEditingAddressId] = useState(null);
   const [profileForm, setProfileForm] = useState({
     name: "",
     email: "",
@@ -95,16 +89,6 @@ export default function Settings() {
     newPassword: "",
     confirmPassword: "",
   });
-  const [addressForm, setAddressForm] = useState({
-    label: "Home",
-    name: "",
-    phone: "",
-    line1: "",
-    city: "",
-    state: "",
-    pincode: "",
-  });
-
   const settingsKey = useMemo(() => (user?.id ? getSettingsKey(user.id) : null), [user?.id]);
 
   useEffect(() => {
@@ -175,11 +159,11 @@ export default function Settings() {
       .get(`${API_BASE}/api/auth/me`, { headers: getAuthHeaders() })
       .then((response) => {
         const nextUser = normalizeStoredUser(response.data);
-        setUser(nextUser);
+        updateUser(nextUser);
         setStoredUser(nextUser);
       })
       .catch(() => {});
-  }, [user?.id]);
+  }, [user?.id, updateUser]);
 
   const persistSettings = (nextSettings, message = "Settings saved.") => {
     setSettings(nextSettings);
@@ -232,7 +216,7 @@ export default function Settings() {
       );
 
       const updatedUser = normalizeStoredUser(response.data.user);
-      setUser(updatedUser);
+      updateUser(updatedUser);
       setStoredUser(updatedUser);
       if (response.data.token) setAccessToken(response.data.token);
       showSuccess("Profile updated successfully.");
@@ -275,55 +259,6 @@ export default function Settings() {
     }
   };
 
-  const handleAddressSubmit = (event) => {
-    event.preventDefault();
-
-    if (!addressForm.name.trim() || !addressForm.phone.trim() || !addressForm.line1.trim()) {
-      showError("Receiver name, phone, and address line are required.");
-      return;
-    }
-
-    const nextAddress = {
-      ...addressForm,
-      id: editingAddressId || `addr-${Date.now()}`,
-    };
-
-    const addresses = editingAddressId
-      ? settings.addresses.map((address) => (address.id === editingAddressId ? nextAddress : address))
-      : [nextAddress, ...settings.addresses];
-
-    setEditingAddressId(null);
-    setAddressForm({
-      label: "Home",
-      name: "",
-      phone: "",
-      line1: "",
-      city: "",
-      state: "",
-      pincode: "",
-    });
-    persistSettings({ ...settings, addresses }, editingAddressId ? "Address updated." : "Address added.");
-  };
-
-  const handleEditAddress = (address) => {
-    setEditingAddressId(address.id);
-    setAddressForm({
-      label: address.label || "Home",
-      name: address.name || "",
-      phone: address.phone || "",
-      line1: address.line1 || "",
-      city: address.city || "",
-      state: address.state || "",
-      pincode: address.pincode || "",
-    });
-  };
-
-  const handleDeleteAddress = (addressId) => {
-    persistSettings(
-      { ...settings, addresses: settings.addresses.filter((address) => address.id !== addressId) },
-      "Address deleted."
-    );
-  };
 
   const handleDisconnectDevice = (deviceId) => {
     persistSettings(
@@ -331,12 +266,12 @@ export default function Settings() {
       "Device session removed."
     );
   };
-
-  const handleExportData = () => {
+  const handleExportData = async () => {
     try {
+      const { data: addresses } = await axios.get(`${API_BASE}/api/addresses`);
       const exportData = {
         user,
-        settings,
+        settings: { ...settings, addresses },
         exportedAt: new Date().toISOString(),
       };
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
@@ -518,35 +453,7 @@ export default function Settings() {
           <div className="settings-section-title">
             <FaMapMarkerAlt /> Address Settings
           </div>
-          <form className="settings-form settings-address-form" onSubmit={handleAddressSubmit}>
-            <input placeholder="Label" value={addressForm.label} onChange={(event) => setAddressForm((current) => ({ ...current, label: event.target.value }))} />
-            <input placeholder="Receiver name" value={addressForm.name} onChange={(event) => setAddressForm((current) => ({ ...current, name: event.target.value }))} />
-            <input placeholder="Phone" value={addressForm.phone} onChange={(event) => setAddressForm((current) => ({ ...current, phone: event.target.value }))} />
-            <input placeholder="Address line" value={addressForm.line1} onChange={(event) => setAddressForm((current) => ({ ...current, line1: event.target.value }))} />
-            <input placeholder="City" value={addressForm.city} onChange={(event) => setAddressForm((current) => ({ ...current, city: event.target.value }))} />
-            <input placeholder="State" value={addressForm.state} onChange={(event) => setAddressForm((current) => ({ ...current, state: event.target.value }))} />
-            <input placeholder="Pincode" value={addressForm.pincode} onChange={(event) => setAddressForm((current) => ({ ...current, pincode: event.target.value }))} />
-            <button type="submit" className="settings-primary-btn">
-              <FaPlus /> {editingAddressId ? "Update Address" : "Add Address"}
-            </button>
-          </form>
-          <div className="settings-card-grid">
-            {settings.addresses.length ? (
-              settings.addresses.map((address) => (
-                <article className="settings-mini-card" key={address.id}>
-                  <strong>{address.label}</strong>
-                  <p>{address.name} · {address.phone}</p>
-                  <p>{address.line1}, {[address.city, address.state, address.pincode].filter(Boolean).join(", ")}</p>
-                  <div className="settings-card-actions">
-                    <button onClick={() => handleEditAddress(address)}><FaEdit /> Edit</button>
-                    <button onClick={() => handleDeleteAddress(address.id)}><FaTrash /> Delete</button>
-                  </div>
-                </article>
-              ))
-            ) : (
-              <div className="settings-empty">No saved addresses yet.</div>
-            )}
-          </div>
+          <button className="settings-primary-btn" onClick={() => navigate("/addresses")}>Manage saved addresses</button>
         </section>
 
         <div className="settings-grid">

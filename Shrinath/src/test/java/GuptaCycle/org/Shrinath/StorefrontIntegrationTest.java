@@ -1,0 +1,128 @@
+package GuptaCycle.org.Shrinath;
+
+import GuptaCycle.org.Shrinath.Model.Product;
+import GuptaCycle.org.Shrinath.Model.User;
+import GuptaCycle.org.Shrinath.Repository.ProductRepo;
+import GuptaCycle.org.Shrinath.Repository.UserRepository;
+import GuptaCycle.org.Shrinath.Security.JwtUtils;
+import GuptaCycle.org.Shrinath.Service.EmailService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {"payment.demo-mode=true", "payment.gateway.secret=test-only-signature-key"})
+@AutoConfigureMockMvc
+@Transactional
+class StorefrontIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired JwtUtils jwt;
+    @Autowired ObjectMapper mapper;
+    @Autowired UserRepository users;
+    @Autowired ProductRepo products;
+    @MockitoBean EmailService email;
+    String auth;
+    String uid;
+    Integer pid;
+
+    @BeforeEach
+    void prepare() {
+        User user = new User();
+        user.setName("Test");
+        user.setPhoneNumber("9000012345");
+        user.setEmail("storefront@example.com");
+        user.setPassword(new BCryptPasswordEncoder().encode("old-password"));
+        user.setVerified(true);
+        uid = users.save(user).getId().toString();
+        auth = "Bearer " + jwt.generateToken(user.getPhoneNumber());
+        Product bike = new Product();
+        bike.setName("City Rider");
+        bike.setBrand("Hero");
+        bike.setCategory("City");
+        bike.setPrice(BigDecimal.valueOf(3000));
+        bike.setAvailable(true);
+        bike.setQuantity(15);
+        pid = products.save(bike).getId();
+    }
+
+    private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder req, Object body) throws Exception {
+        return req.header("Authorization", auth).contentType("application/json").accept("application/json")
+                .content(mapper.writeValueAsBytes(body));
+    }
+
+    private Map<String,Object> order(String method) {
+        return Map.of("address", "Market Road, Test City, 123456", "paymentMethod", method,
+                "items", List.of(Map.of("productId", pid, "quantity", 1)), "totalAmount", 1);
+    }
+
+    @Test
+    void catalogWishlistAndCart() throws Exception {
+        mvc.perform(get("/api/products/search").param("brand", "Atlas,hero").param("category", "Kids,City")
+                .param("q", "Rider").accept("application/json")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(pid));
+        mvc.perform(get("/api/product/" + pid).accept("application/json")).andExpect(jsonPath("$.brand").value("Hero"));
+        mvc.perform(post("/api/wishlist/add").header("Authorization", auth).param("userId", uid)
+                .param("productId", pid.toString())).andExpect(status().isOk());
+        mvc.perform(get("/api/wishlist/" + uid).header("Authorization", auth).accept("application/json"))
+                .andExpect(jsonPath("$[0].productId").value(pid));
+        mvc.perform(post("/api/cart/add").header("Authorization", auth).param("userId", uid)
+                .param("productId", pid.toString()).param("quantity", "2")).andExpect(status().isOk());
+        mvc.perform(get("/api/cart/users/" + uid).header("Authorization", auth).accept("application/json"))
+                .andExpect(jsonPath("$.items[0].quantity").value(2));
+    }
+
+    @Test
+    void profilePasswordAddressesAndFeedback() throws Exception {
+        mvc.perform(json(put("/api/auth/me/profile"), Map.of("name","Updated","phoneNumber","9000012345",
+                "email","updated@example.com"))).andExpect(jsonPath("$.user.name").value("Updated"));
+        mvc.perform(json(put("/api/auth/me/password"), Map.of("currentPassword","old-password",
+                "newPassword","new-password"))).andExpect(status().isOk());
+        mvc.perform(json(post("/api/addresses"), Map.of("name","Test","phone","9000012345","city","Test City",
+                "state","Test State","line1","Market","pincode","123456","default",true))).andExpect(status().isCreated());
+        mvc.perform(get("/api/addresses").header("Authorization",auth).accept("application/json"))
+                .andExpect(jsonPath("$[0].default").value(true));
+        mvc.perform(json(post("/api/feedback"), Map.of("name","Test","email","test@example.com",
+                "category","Product","message","Test feedback","subject","Test"))).andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    void codAndOrderHistory() throws Exception {
+        mvc.perform(get("/api/shipping/check-pincode").param("pincode","123456")).andExpect(status().isOk());
+        mvc.perform(json(post("/api/orders"), order("cod"))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentStatus").value("PENDING"));
+        mvc.perform(get("/api/orders/user/" + uid).header("Authorization",auth).accept("application/json"))
+                .andExpect(jsonPath("$[0].paymentMethod").value("COD"));
+    }
+
+    @Test
+    void demoPaymentUsesServerTotalAndSignedProof() throws Exception {
+        var result = mvc.perform(json(post("/api/payments/create"), Map.of("order", order("razorpay"))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.amount").value(org.hamcrest.Matchers.greaterThan(1.0)))
+                .andReturn();
+        var payment = mapper.readTree(result.getResponse().getContentAsByteArray());
+        mvc.perform(get("/api/payments/pending/" + payment.get("orderId").asLong())
+                .header("Authorization",auth).accept("application/json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gatewayOrderId").value(payment.get("gatewayOrderId").asText()));
+        var proof = Map.of("orderId",payment.get("orderId"),"gatewayOrderId",payment.get("gatewayOrderId"),
+                "paymentId",payment.get("demoPaymentId"),"signature",payment.get("demoSignature"));
+        mvc.perform(json(post("/api/payments/verify"), proof)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+        mvc.perform(get("/api/payments/pending/" + payment.get("orderId").asLong())
+                .header("Authorization",auth)).andExpect(status().isBadRequest());
+    }
+}

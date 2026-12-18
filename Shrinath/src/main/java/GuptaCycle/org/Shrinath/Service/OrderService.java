@@ -431,6 +431,9 @@ public class OrderService {
 
     public Order markPaymentConfirmed(Long orderId, String paymentId) {
         Order order = getOrderById(orderId);
+        if (!"PENDING_PAYMENT".equals(order.getStatus()) || !"PENDING".equals(order.getPaymentStatus())) {
+            throw new IllegalArgumentException("This order is no longer awaiting payment.");
+        }
         order.setPaymentId(paymentId);
         order.setPaymentStatus("PAID");
         order.setSignatureVerified(true);

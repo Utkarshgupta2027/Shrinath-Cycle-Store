@@ -29,7 +29,7 @@ class PaymentServiceTest {
     @Mock private OrderService orderService;
     @Mock private CartService cartService;
     @Mock private PaymentRepository paymentRepository;
-    @InjectMocks private PaymentService paymentService;
+    @org.mockito.Spy @InjectMocks private PaymentService paymentService;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +45,8 @@ class PaymentServiceTest {
         order.setUserId(7L);
         when(orderService.markPaymentConfirmed(42L, "pay_456")).thenReturn(order);
 
-        Order confirmed = paymentService.verifyPayment(request("pay_456", signature("order_123|pay_456")));
+        doReturn(capture("captured", 12500)).when(paymentService).fetchPayment("pay_456");
+        Order confirmed = paymentService.verifyPayment(request("pay_456", signature("order_123|pay_456")), 7L);
 
         assertSame(order, confirmed);
         assertEquals("PAID", payment.getStatus());
@@ -54,7 +55,7 @@ class PaymentServiceTest {
         assertNotNull(payment.getVerifiedAt());
         verify(paymentRepository).save(payment);
         verify(orderService).markPaymentConfirmed(42L, "pay_456");
-        verify(cartService).clearCart(7L);
+        verify(cartService).removePurchasedItems(order);
     }
 
     @Test
@@ -63,10 +64,10 @@ class PaymentServiceTest {
         when(paymentRepository.findByGatewayOrderId("order_123")).thenReturn(Optional.of(payment));
 
         assertThrows(IllegalArgumentException.class,
-                () -> paymentService.verifyPayment(request("pay_456", "invalid")));
+                () -> paymentService.verifyPayment(request("pay_456", "invalid"), 7L));
 
-        assertEquals("FAILED_SIGNATURE", payment.getStatus());
-        verify(paymentRepository).save(payment);
+        assertEquals("CREATED", payment.getStatus());
+        verify(paymentRepository, never()).save(any());
         verifyNoInteractions(orderService, cartService);
     }
 
@@ -77,14 +78,43 @@ class PaymentServiceTest {
         PaymentVerifyRequest request = request("pay_456", signature("order_123|pay_456"));
         request.setOrderId(99L);
 
-        assertThrows(IllegalArgumentException.class, () -> paymentService.verifyPayment(request));
+        assertThrows(IllegalArgumentException.class, () -> paymentService.verifyPayment(request, 7L));
         verify(paymentRepository, never()).save(any());
         verifyNoInteractions(orderService, cartService);
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode capture(String status, long amount) {
+        return new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode()
+                .put("order_id", "order_123").put("id", "pay_456")
+                .put("status", status).put("amount", amount).put("currency", "INR");
+    }
+
+    @Test
+    void rejectsWrongUserUncapturedOrIncorrectAmount() {
+        when(paymentRepository.findByGatewayOrderId("order_123")).thenReturn(Optional.of(paymentRecord()));
+        PaymentVerifyRequest request = request("pay_456", signature("order_123|pay_456"));
+        assertThrows(IllegalArgumentException.class, () -> paymentService.verifyPayment(request, 9L));
+        verify(paymentService, never()).fetchPayment(any());
+        doReturn(capture("authorized", 12500), capture("captured", 12499)).when(paymentService).fetchPayment("pay_456");
+        assertThrows(IllegalArgumentException.class, () -> paymentService.verifyPayment(request, 7L));
+        assertThrows(IllegalArgumentException.class, () -> paymentService.verifyPayment(request, 7L));
+        verifyNoInteractions(orderService, cartService);
+    }
+
+    @Test
+    void duplicateConfirmationDoesNotClearAnotherCart() {
+        Payment payment = paymentRecord();
+        payment.setStatus("PAID");
+        when(paymentRepository.findByGatewayOrderId("order_123")).thenReturn(Optional.of(payment));
+        paymentService.verifyPayment(request("pay_456", signature("order_123|pay_456")), 7L);
+        verify(orderService).getOrderById(42L);
+        verifyNoMoreInteractions(orderService, cartService);
     }
 
     private Payment paymentRecord() {
         Payment payment = new Payment();
         payment.setOrderId(42L);
+        payment.setAmount(125);
         payment.setUserId(7L);
         payment.setGatewayOrderId("order_123");
         payment.setStatus("CREATED");

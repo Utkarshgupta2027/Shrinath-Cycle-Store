@@ -148,6 +148,23 @@ public class CartService {
         return cartRepository.save(cart);
     }
 
+    // A delayed gateway callback can arrive after the customer adds more items.
+    public void removePurchasedItems(GuptaCycle.org.Shrinath.Model.Order order) {
+        Cart cart = getCartByUserId(order.getUserId());
+        for (var purchased : order.getItems()) {
+            cart.getItems().removeIf(item -> {
+                if (!purchased.getProductId().equals(item.getProduct().getId().longValue())) return false;
+                int remaining = item.getQuantity() - purchased.getQuantity();
+                if (remaining <= 0) return true;
+                item.setQuantity(remaining);
+                return false;
+            });
+        }
+        cart.setUpdatedAt(java.time.LocalDateTime.now());
+        cart.setEmailSent(false);
+        cartRepository.save(cart);
+    }
+
     public Cart clearCart(Long userId) {
         if (userId == null) {
             throw new IllegalArgumentException("User id is required.");

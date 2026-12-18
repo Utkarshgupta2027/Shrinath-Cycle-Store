@@ -6,7 +6,7 @@ import {
   FaArrowLeft, FaCheckCircle, FaEdit, FaHome, FaMapMarkerAlt,
   FaPlus, FaStar, FaTrash, FaTimes, FaBuilding, FaBriefcase,
 } from "react-icons/fa";
-import { getStoredUser, getAuthHeaders, readStoredJson } from "../utils/auth";
+import { getStoredUser, getAuthHeaders } from "../utils/auth";
 import "../styles/components/AddressBook.css";
 
 const API_BASE = `${API_BASE_URL}/api`;
@@ -45,22 +45,19 @@ export default function AddressBook() {
   const [actionId, setActionId] = useState(null);
   const [pageMsg, setPageMsg] = useState("");
 
+  const [loadError, setLoadError] = useState(false);
   const loadAddresses = useCallback(async () => {
+    setLoadError(false);
     if (!userId) return;
     setLoading(true);
     try {
       const res = await apiFetch(`${API_BASE}/addresses`, { headers: getAuthHeaders() });
-      if (res.ok) {
-        const data = await res.json();
-        setAddresses(Array.isArray(data) ? data : []);
-      } else {
-        // fallback to localStorage
-        const local = readStoredJson(`account:${userId}:addresses`, []);
-        setAddresses(local);
-      }
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error();
+      setAddresses(data);
     } catch {
-      const local = readStoredJson(`account:${userId}:addresses`, []);
-      setAddresses(local);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -162,7 +159,8 @@ export default function AddressBook() {
     setSaving(true);
     setFormError("");
     try {
-      const payload = { ...form };
+      const { isDefault, ...fields } = form;
+      const payload = { ...fields, default: isDefault };
       let res;
       if (editingId) {
         res = await apiFetch(`${API_BASE}/addresses/${editingId}`, {
@@ -275,6 +273,8 @@ export default function AddressBook() {
 
         {loading ? (
           <div className="ab-loading">Loading your addresses…</div>
+        ) : loadError ? (
+          <div role="alert">Could not load addresses. <button onClick={loadAddresses}>Retry</button></div>
         ) : addresses.length === 0 ? (
           <div className="ab-empty">
             <FaMapMarkerAlt className="ab-empty-icon" />

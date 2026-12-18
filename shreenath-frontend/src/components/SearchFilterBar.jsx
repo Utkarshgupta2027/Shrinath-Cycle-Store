@@ -29,7 +29,7 @@ const CATEGORY_OPTIONS = [
   "Parts", "Accessories", "Tools",
 ];
 
-export default function SearchFilterBar({ onFilterChange, totalResults, initialKeyword = "" }) {
+export default function SearchFilterBar({ onFilterChange, totalResults, selectedBrandFilter = "", initialKeyword = "" }) {
   const [keyword, setKeyword] = useState(initialKeyword);
 
   useEffect(() => {
@@ -40,6 +40,9 @@ export default function SearchFilterBar({ onFilterChange, totalResults, initialK
   const [maxPrice, setMaxPrice] = useState("");
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [selectedBrands, setSelectedBrands] = useState([]);
+  useEffect(() => {
+    setSelectedBrands(selectedBrandFilter ? selectedBrandFilter.split(",") : []);
+  }, [selectedBrandFilter]);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState("");
   // Dynamic brand list from API (Feature 14)

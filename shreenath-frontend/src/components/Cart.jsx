@@ -1,3 +1,4 @@
+import useListRequest from "../api/useListRequest";
 import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import axios from "../api/axiosInstance";
@@ -32,10 +33,11 @@ const DEFAULT_SUMMARY = {
 
 const Cart = () => {
   const navigate = useNavigate();
-  const { user, cart: cartItems, updateQuantity, removeFromCart } = useContext(AppContext);
+  const { user, cart: cartItems, fetchCart, cartError, updateQuantity, removeFromCart } = useContext(AppContext);
   const userId = user?.id;
 
-  const [savedItems, setSavedItems] = useState([]);
+  const { items: savedItems, status: savedStatus, retry: reloadSaved } =
+    useListRequest(userId ? `${API_BASE}/wishlist/${userId}` : null);
   const [summary, setSummary] = useState(DEFAULT_SUMMARY);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
@@ -173,10 +175,11 @@ const Cart = () => {
 
     try {
       setLoadingAction(`wishlist-${item.id}`);
-      const response = await axios.post(`${API_BASE}/cart/move-to-wishlist`, null, {
+      await axios.post(`${API_BASE}/cart/move-to-wishlist`, null, {
         params: { userId, productId: item.id }
       });
-      setSavedItems((prev) => [item, ...prev.filter((saved) => saved.id !== item.id)]);
+      reloadSaved();
+      await fetchCart();
       setMessage(`${item.name} moved to wishlist and saved for later.`);
     } catch (error) {
       console.error("Move to wishlist failed:", error);
@@ -198,13 +201,7 @@ const Cart = () => {
     setMessage("Coupon removed.");
   };
 
-  const handleCheckoutClick = () => {
-    if (!userId) {
-      navigate("/login", { state: { from: "/cart" } });
-    } else {
-      navigate("/checkout");
-    }
-  };
+  const handleCheckoutClick = () => navigate("/checkout", { state: { couponCode: appliedCoupon } });
 
   const canCheckout = cartItems.length > 0;
 
@@ -229,7 +226,9 @@ const Cart = () => {
 
         {message && <div className="cart-message">{message}</div>}
 
-        {cartItems.length === 0 ? (
+        {cartError ? (
+          <p role="alert">Could not load the cart. <button onClick={() => fetchCart()}>Retry</button></p>
+        ) : cartItems.length === 0 ? (
           <div className="empty-cart">
             <FaShoppingBag />
             <h2>Your cart is empty.</h2>
@@ -383,13 +382,15 @@ const Cart = () => {
         <section className="save-later-section">
           <div className="cart-section-title">
             <h2>Save for Later</h2>
-            <span>{savedItems.length} moved item{savedItems.length === 1 ? "" : "s"}</span>
+            <span>{savedItems.length} saved item{savedItems.length === 1 ? "" : "s"}</span>
           </div>
-          {savedItems.length > 0 ? (
+          {savedStatus === "loading" ? <p>Loading wishlist...</p> : savedStatus === "error" ? (
+            <p role="alert">Wishlist unavailable. <button onClick={reloadSaved}>Retry</button></p>
+          ) : savedItems.length > 0 ? (
             <div className="saved-grid">
               {savedItems.map((item) => (
-                <Link to={`/product/${item.id}`} className="saved-card" key={item.id}>
-                  <img src={`${API_BASE}/product/${item.id}/image`} alt={item.name} />
+                <Link to={`/product/${item.productId}`} className="saved-card" key={item.productId}>
+                  <img src={`${API_BASE}/product/${item.productId}/image`} alt={item.name} />
                   <span>{item.brand || item.category}</span>
                   <strong>{item.name}</strong>
                   <p>{formatMoney(item.price)}</p>

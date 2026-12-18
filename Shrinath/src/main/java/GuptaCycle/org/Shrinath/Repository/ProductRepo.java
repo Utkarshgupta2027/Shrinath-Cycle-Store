@@ -28,8 +28,8 @@ public interface ProductRepo extends JpaRepository<Product, Integer>, JpaSpecifi
             "  LOWER(p.brand) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "  LOWER(p.category) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "  LOWER(p.desc) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
-            "(:category IS NULL OR :category = '' OR LOWER(p.category) = LOWER(:category)) AND " +
-            "(:brand IS NULL OR :brand = '' OR LOWER(p.brand) = LOWER(:brand)) AND " +
+            "(:category IS NULL OR :category = '' OR LOCATE(CONCAT(',', LOWER(p.category), ','), CONCAT(',', LOWER(:category), ',')) > 0) AND " +
+            "(:brand IS NULL OR :brand = '' OR LOCATE(CONCAT(',', LOWER(p.brand), ','), CONCAT(',', LOWER(:brand), ',')) > 0) AND " +
             "(:minPrice IS NULL OR p.price >= :minPrice) AND " +
             "(:maxPrice IS NULL OR p.price <= :maxPrice) AND " +
             "(:inStockOnly = false OR (p.available = true AND p.quantity > 0))")

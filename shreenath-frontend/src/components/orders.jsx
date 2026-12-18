@@ -97,6 +97,7 @@ export default function Orders() {
   const fetchOrders = useCallback(() => {
     if (!userId) return;
     setLoading(true);
+    setError("");
     apiFetch(`${API_BASE_URL}/api/orders/user/${userId}`, {
       headers: getAuthHeaders(),
     })
@@ -277,7 +278,7 @@ export default function Orders() {
         <h1 className="orders-title">My Orders</h1>
 
         {loading && <div className="orders-loading">Loading your orders...</div>}
-        {error && <div className="orders-error">{error}</div>}
+        {error && <div className="orders-error" role="alert">{error} <button onClick={fetchOrders}>Retry</button></div>}
 
         {!loading && orders.length === 0 && !error && (
           <div className="orders-empty">
@@ -388,13 +389,20 @@ export default function Orders() {
 
               <div className="order-footer">
                 <div className="order-total-section">
-                  <span className="order-total-label">Total Amount</span>
+                  <span className="order-total-label">
+                    {order.paymentMethod} ? {order.paymentStatus || "PENDING"}
+                  </span>
                   <span className="order-total-value">
                     Rs. {Number(order.totalAmount).toLocaleString("en-IN")}
                   </span>
                 </div>
                 
                 <div className="order-actions-section">
+                  {order.status === "PENDING_PAYMENT" && order.paymentStatus === "PENDING" && order.paymentGatewayOrderId && (
+                    <button className="orders-action-btn" onClick={() => navigate("/makepayment", {
+                      state: { order, cartItems: order.items },
+                    })}>Resume payment</button>
+                  )}
                   <button 
                     className="track-order-btn" 
                     onClick={() => navigate(`/track/${order.id}`)}

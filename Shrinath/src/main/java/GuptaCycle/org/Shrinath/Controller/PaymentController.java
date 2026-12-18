@@ -27,6 +27,17 @@ public class PaymentController {
                 request.getOrder().setUserId(currentUserId());
             }
             return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.createPayment(request));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(503).body("Payment gateway is unavailable.");
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(ex.getMessage());
+        }
+    }
+
+    @GetMapping("/pending/{orderId}")
+    public ResponseEntity<?> resumePayment(@PathVariable Long orderId) {
+        try {
+            return ResponseEntity.ok(paymentService.resumePayment(orderId, currentUserId()));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         }
@@ -35,7 +46,7 @@ public class PaymentController {
     @PostMapping("/verify")
     public ResponseEntity<?> verifyPayment(@RequestBody PaymentVerifyRequest request) {
         try {
-            return ResponseEntity.ok(paymentService.verifyPayment(request));
+            return ResponseEntity.ok(paymentService.verifyPayment(request, currentUserId()));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         }

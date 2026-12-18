@@ -1,7 +1,7 @@
 import apiFetch from "../api/apiFetch";
 import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   FaArrowLeft,
   FaCheckCircle,
@@ -15,9 +15,8 @@ import {
   FaStar,
   FaTag,
   FaTruck,
-  FaUniversity,
 } from "react-icons/fa";
-import { getStoredUser, readStoredJson } from "../utils/auth";
+import { readStoredJson } from "../utils/auth";
 import AppContext from "../Context/Context";
 import { trackOrderPlaced } from "../utils/analytics";
 import { gaTrackCheckoutStart, gaTrackPurchase } from "../utils/googleAnalytics";
@@ -30,21 +29,18 @@ const DELIVERY_OPTIONS = {
 };
 const PAYMENT_METHODS = [
   { key: "cod", label: "Cash on Delivery (COD)", icon: <FaMoneyBillWave />, detail: "Pay when your order arrives" },
-  { key: "card", label: "Credit / Debit Card", icon: <FaCreditCard />, detail: "Secure card payment" },
-  { key: "upi", label: "UPI / Net Banking", icon: <FaUniversity />, detail: "UPI apps, net banking, wallets" },
+  { key: "razorpay", label: "Razorpay", icon: <FaCreditCard />, detail: "UPI, cards, net banking and wallets" },
 ];
 
 const getAccountKey = (userId, key) => `account:${userId}:${key}`;
-const getSettingsKey = (userId) => `settingsCenter:${userId}`;
 const formatMoney = (value) => `Rs. ${Number(value || 0).toLocaleString("en-IN")}`;
 
 function CheckoutPopup() {
   const navigate = useNavigate();
-  const user = getStoredUser();
+  const initialCoupon = useLocation().state?.couponCode || "";
+  const { user, clearCart, fetchCart, cart: contextCart } = useContext(AppContext);
   const userId = user?.id;
-  const { clearCart, cart: contextCart } = useContext(AppContext);
 
-  const [checkoutMode, setCheckoutMode] = useState(userId ? "login" : "guest");
   const [cartItems, setCartItems] = useState([]);
   const [loadingCart, setLoadingCart] = useState(true);
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -63,7 +59,7 @@ function CheckoutPopup() {
   const [pinLoading, setPinLoading] = useState(false);
   const [dynamicCharges, setDynamicCharges] = useState({ standard: null, express: null });
   const [deliveryOption, setDeliveryOption] = useState("standard");
-  const [couponCode, setCouponCode] = useState("");
+  const [couponCode, setCouponCode] = useState(initialCoupon);
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const [couponMessage, setCouponMessage] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cod");
@@ -76,35 +72,28 @@ function CheckoutPopup() {
   const [summary, setSummary] = useState({ subtotal: 0, discountAmount: 0, deliveryCharges: 0, finalTotal: 0 });
   const [pageMessage, setPageMessage] = useState("");
 
-  // Load saved addresses — backend first, localStorage fallback
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [addressError, setAddressError] = useState(false);
   const loadSavedAddresses = useCallback(async () => {
     if (!userId) return;
+    setAddressError(false);
     try {
       const res = await apiFetch(`${API_BASE}/addresses`);
-      if (res.ok) {
-        const backendAddrs = await res.json();
-        if (Array.isArray(backendAddrs) && backendAddrs.length > 0) {
-          setSavedAddresses(backendAddrs);
-          const def = backendAddrs.find((a) => a.isDefault || a.default) || backendAddrs[0];
-          setSelectedAddressId(def.id);
-          setAddressForm((prev) => ({ ...prev, ...def }));
-          return;
-        }
+      if (!res.ok) throw new Error();
+      const addresses = await res.json();
+      if (!Array.isArray(addresses)) throw new Error();
+      setSavedAddresses(addresses);
+      const def = addresses.find(a => a.isDefault || a.default) || addresses[0];
+      if (def) {
+        setSelectedAddressId(def.id);
+        setAddressForm(def);
       }
-    } catch { /* fall through */ }
-
-    const accountAddresses = readStoredJson(getAccountKey(userId, "addresses"), []);
-    const settingsData = readStoredJson(getSettingsKey(userId), {});
-    const settingsAddresses = Array.isArray(settingsData.addresses) ? settingsData.addresses : [];
-    const merged = [...accountAddresses, ...settingsAddresses].filter(Boolean);
-    const unique = merged.filter((a, i, list) => i === list.findIndex((b) => b.id === a.id || b.line1 === a.line1));
-    setSavedAddresses(unique);
-    if (unique.length > 0) {
-      const def = unique.find((a) => a.isDefault || a.default) || unique[0];
-      setSelectedAddressId(def.id);
-      setAddressForm((prev) => ({ ...prev, ...def }));
+    } catch {
+      setAddressError(true);
     }
   }, [userId]);
+
+  useEffect(() => { loadSavedAddresses(); }, [loadSavedAddresses]);
 
   const normalizeCartItems = (cart) => {
     if (!cart?.items) return [];
@@ -113,7 +102,7 @@ function CheckoutPopup() {
 
   // Auto-redirect to /orders after order success alert
   useEffect(() => {
-    if (!showAlert) return;
+    if (!showAlert || !userId) return;
     setCountdown(3);
     const interval = setInterval(() => {
       setCountdown((c) => {
@@ -126,8 +115,7 @@ function CheckoutPopup() {
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [showAlert, navigate]);
-
+  }, [showAlert, navigate, userId]);
   const localSubtotal = useMemo(
     () => cartItems.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0),
     [cartItems]
@@ -138,7 +126,7 @@ function CheckoutPopup() {
       return dynamicCharges.express !== null ? dynamicCharges.express : DELIVERY_OPTIONS.express.charge;
     }
     return dynamicCharges.standard !== null ? dynamicCharges.standard : 0;
-  }, [deliveryOption, dynamicCharges, localSubtotal]);
+  }, [deliveryOption, dynamicCharges]);
 
   const finalTotal = useMemo(
     () => Math.max(localSubtotal - Number(summary.discountAmount || 0) + selectedDeliveryCharge, 0),
@@ -202,7 +190,7 @@ function CheckoutPopup() {
     if (!userId) {
       const items = Array.isArray(contextCart) ? contextCart : [];
       setCartItems(items);
-      fetchCartSummary("", items);
+      fetchCartSummary(initialCoupon, items);
       const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
       gaTrackCheckoutStart(items, subtotal);
       setLoadingCart(false);
@@ -213,34 +201,38 @@ function CheckoutPopup() {
       .then((data) => {
         const items = normalizeCartItems(data);
         setCartItems(items);
-        fetchCartSummary("", items);
+        fetchCartSummary(initialCoupon, items);
         // GA4: begin_checkout event after cart loads
         const localSubtotalGA = items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
         gaTrackCheckoutStart(items, localSubtotalGA);
       })
       .catch(() => setPageMessage("Could not load your cart. Please go back and try again."))
       .finally(() => setLoadingCart(false));
-    loadSavedAddresses();
-  }, [contextCart, fetchCartSummary, loadSavedAddresses, userId]);
+  }, [contextCart, fetchCartSummary, userId, initialCoupon]);
 
   // PIN auto-fill + serviceability check + dynamic shipping charge
   useEffect(() => {
     const pin = addressForm.pincode.trim();
-    if (pin.length !== 6) { setPinStatus(null); setDynamicCharges({ standard: null, express: null }); return; }
+    if (!/^\d{6}$/.test(pin)) { setPinLoading(false); setPinStatus(null); setDynamicCharges({ standard: null, express: null }); return; }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setPinLoading(true);
     const timer = setTimeout(async () => {
-      setPinLoading(true);
       try {
-        const svcRes = await apiFetch(`${API_BASE}/shipping/check-pincode?pincode=${pin}`);
+        const svcRes = await apiFetch(`${API_BASE}/shipping/check-pincode?pincode=${pin}`, { signal });
         const svcData = svcRes.ok ? await svcRes.json() : null;
-        if (svcData?.serviceable) {
+        if (signal.aborted) return;
+        if (!svcData) throw new Error();
+        if (svcData.serviceable) {
           setPinStatus({ serviceable: true, city: svcData.city, state: svcData.state });
           if (svcData.city) setAddressForm((prev) => ({ ...prev, city: prev.city || svcData.city, state: prev.state || svcData.state }));
           
-          const stdRes = await apiFetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=standard`);
+          const stdRes = await apiFetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=standard`, { signal });
           const stdData = stdRes.ok ? await stdRes.json() : null;
-          const expRes = await apiFetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=express`);
+          const expRes = await apiFetch(`${API_BASE}/shipping/shipping-charge?pincode=${pin}&deliveryOption=express`, { signal });
           const expData = expRes.ok ? await expRes.json() : null;
           
+          if (signal.aborted) return;
           setDynamicCharges({
             standard: stdData?.charge !== undefined ? stdData.charge : null,
             express: expData?.charge !== undefined ? expData.charge : null
@@ -249,14 +241,14 @@ function CheckoutPopup() {
           setPinStatus({ serviceable: false });
           setDynamicCharges({ standard: null, express: null });
           // Still try India Post for city/state autofill
-          const ipRes = await apiFetch(`https://api.postalpincode.in/pincode/${pin}`);
+          const ipRes = await apiFetch(`https://api.postalpincode.in/pincode/${pin}`, { signal });
           const ipData = ipRes.ok ? await ipRes.json() : null;
           const post = ipData?.[0]?.PostOffice?.[0];
-          if (post) setAddressForm((prev) => ({ ...prev, city: prev.city || post.District || post.Name || "", state: prev.state || post.State || "" }));
+          if (!signal.aborted && post) setAddressForm((prev) => ({ ...prev, city: prev.city || post.District || post.Name || "", state: prev.state || post.State || "" }));
         }
-      } catch { setPinStatus(null); } finally { setPinLoading(false); }
+      } catch { if (!signal.aborted) setPinStatus(null); } finally { if (!signal.aborted) setPinLoading(false); }
     }, 600);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [addressForm.pincode]);
 
   const getFullAddress = () =>
@@ -270,26 +262,30 @@ function CheckoutPopup() {
   };
 
   const handleSaveAddress = async () => {
-    if (!userId) return;
-    if (!addressForm.line1.trim()) { setLocationError("Please enter address details before saving."); return; }
-    const nextAddress = { ...addressForm, id: selectedAddressId || `checkout-${Date.now()}` };
-    const nextAddresses = [nextAddress, ...savedAddresses.filter((a) => a.id !== nextAddress.id)];
-    localStorage.setItem(getAccountKey(userId, "addresses"), JSON.stringify(nextAddresses));
-    setSavedAddresses(nextAddresses);
-    setSelectedAddressId(nextAddress.id);
+    if (!userId || savingAddress) return;
+    const error = validateForm();
+    if (error) { setLocationError(error); return; }
+    setSavingAddress(true);
     setLocationError("");
-    // Also persist to backend
     try {
-      const existingBackendId = typeof selectedAddressId === "number" ? selectedAddressId : null;
-      const headers = { "Content-Type": "application/json" };
-      if (existingBackendId) {
-        await apiFetch(`${API_BASE}/addresses/${existingBackendId}`, { method: "PUT", headers, body: JSON.stringify(addressForm) });
-      } else {
-        await apiFetch(`${API_BASE}/addresses`, { method: "POST", headers, body: JSON.stringify(addressForm) });
-      }
-    } catch { /* non-blocking */ }
+      const path = selectedAddressId ? `/addresses/${selectedAddressId}` : "/addresses";
+      const res = await apiFetch(API_BASE + path, {
+        method: selectedAddressId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(addressForm),
+      });
+      if (!res.ok) throw new Error();
+      const saved = await res.json();
+      if (!saved?.id) throw new Error();
+      setSelectedAddressId(saved.id);
+      setSavedAddresses(prev => [saved, ...prev.filter(a => a.id !== saved.id)]);
+      setPageMessage("Address saved.");
+    } catch {
+      setLocationError("Could not save the address. Please try again.");
+    } finally {
+      setSavingAddress(false);
+    }
   };
-
   const getUserLocation = () => {
     if (!("geolocation" in navigator)) { setLocationError("Geolocation not supported. Please enter your address manually."); return; }
     navigator.geolocation.getCurrentPosition(
@@ -335,6 +331,7 @@ function CheckoutPopup() {
   };
 
   const handleConfirm = async () => {
+    if (placing || confirmation) return;
     if (cartItems.length === 0) { setPageMessage("Your cart is empty. Add some products first."); navigate("/"); return; }
     if (!userId && paymentMethod !== "cod") {
       setPageMessage("Guest checkout currently supports Cash on Delivery. Sign in to pay online.");
@@ -360,27 +357,36 @@ function CheckoutPopup() {
       deliveryCharges: selectedDeliveryCharge,
     };
 
-    if (paymentMethod !== "cod") { navigate("/makepayment", { state: { order } }); return; }
+    if (paymentMethod !== "cod") {
+      navigate("/makepayment", { state: { order, savePaymentMethod, cartItems: cartItems.map(({ id, name, price, quantity }) => ({ id, name, price, quantity })) } });
+      return;
+    }
 
     setPlacing(true);
     try {
       const res = await apiFetch(`${API_BASE}/orders${userId ? "" : "/guest"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order) });
       if (res.ok) {
-        const placedOrder = await res.json().catch(() => null);
-        await clearCart().catch(() => {});
-        handleSaveAddress();
-        handleSavePaymentMethod();
-        const conf = { id: placedOrder?.id || "NEW", total: finalTotal, estimate: deliveryEstimate };
+        const placedOrder = await res.json();
+        if (!placedOrder?.id || !Number.isFinite(placedOrder.totalAmount)) {
+          setPageMessage("Order confirmation unavailable. Check your order before trying again.");
+          return;
+        }
+        const conf = { id: placedOrder.id, total: placedOrder.totalAmount, estimate: deliveryEstimate };
         setConfirmation(conf);
         setCartItems([]);
+        setShowAlert(true);
+        if (userId) fetchCart();
+        else clearCart();
         trackOrderPlaced();
-        gaTrackPurchase({ orderId: placedOrder?.id || "NEW", total: finalTotal, items: cartItems, coupon: appliedCoupon || "" });
-        setShowAlert(true);    // ← trigger the alert dialog + auto-redirect
+        gaTrackPurchase({ orderId: conf.id, total: conf.total, items: cartItems, coupon: appliedCoupon || "" });
+        if (savePaymentMethod) {
+          try { handleSavePaymentMethod(); } catch { setPageMessage("Payment preference could not be saved."); }
+        }
       } else {
         const errorMessage = await res.text();
         setPageMessage(errorMessage || "Failed to place order. Please try again.");
       }
-    } catch { setPageMessage("Network error. Please check your connection."); }
+    } catch { setPageMessage("Order status unknown. Check your orders or contact support before trying again."); }
     finally { setPlacing(false); }
   };
 
@@ -421,7 +427,7 @@ function CheckoutPopup() {
               <p className="order-success-order-id">Order #{confirmation.id}</p>
               <div className="order-success-details">
                 <div>
-                  <span>Amount Paid</span>
+                  <span>Due on delivery</span>
                   <strong>{formatMoney(confirmation.total)}</strong>
                 </div>
                 <div>
@@ -429,7 +435,7 @@ function CheckoutPopup() {
                   <strong>{confirmation.estimate}</strong>
                 </div>
               </div>
-              <p className="order-success-redirect-note">
+              {userId ? <><p className="order-success-redirect-note">
                 Redirecting to your orders in <strong>{countdown}</strong> second{countdown !== 1 ? "s" : ""}...
               </p>
               <div className="order-success-progress">
@@ -437,16 +443,16 @@ function CheckoutPopup() {
                   className="order-success-progress-bar"
                   style={{ width: `${((3 - countdown) / 3) * 100}%` }}
                 />
-              </div>
+              </div></> : <p>Keep your order number for support.</p>}
               <button
                 className="order-success-btn"
-                onClick={() => navigate("/orders")}
+                onClick={() => navigate(userId ? "/orders" : "/")}
               >
-                View My Orders
+                {userId ? "View My Orders" : "Continue Shopping"}
               </button>
               <button
                 className="order-success-close"
-                onClick={() => { setShowAlert(false); navigate("/orders"); }}
+                onClick={() => navigate(userId ? "/orders" : "/")}
                 aria-label="Close"
               >
                 ✕
@@ -461,8 +467,8 @@ function CheckoutPopup() {
             <section className="checkout-section-card">
               <div className="section-title"><FaShieldAlt className="section-icon" /><h2>Login / Guest Checkout</h2></div>
               <div className="checkout-mode-row">
-                <button className={checkoutMode === "login" ? "active" : ""} onClick={() => userId ? setCheckoutMode("login") : navigate("/login")}>Logged-in checkout</button>
-                <button className={checkoutMode === "guest" ? "active" : ""} onClick={() => setCheckoutMode("guest")}>Guest checkout</button>
+                <button className={userId ? "active" : ""} onClick={() => !userId && navigate("/login")}>{userId ? "Signed in" : "Sign in"}</button>
+                {!userId && <span>Guest checkout</span>}
               </div>
               <p className="checkout-note">
                 {userId
@@ -488,6 +494,7 @@ function CheckoutPopup() {
                 )}
               </div>
 
+              {addressError && <p role="alert">Saved addresses unavailable. <button onClick={loadSavedAddresses}>Retry</button></p>}
               {savedAddresses.length > 0 && (
                 <div className="saved-address-grid">
                   {savedAddresses.map((savedAddress) => (
@@ -533,7 +540,7 @@ function CheckoutPopup() {
 
               <div className="address-actions-row">
                 <button className="detect-location-btn" onClick={getUserLocation}><FaMapMarkerAlt /> Auto-fill Address</button>
-                <button className="detect-location-btn" onClick={handleSaveAddress} disabled={!userId}><FaPlus /> Save Address</button>
+                <button className="detect-location-btn" onClick={handleSaveAddress} disabled={!userId || savingAddress}><FaPlus /> {savingAddress ? "Saving..." : selectedAddressId ? "Update Address" : "Save Address"}</button>
               </div>
             </section>
 
@@ -630,7 +637,7 @@ function CheckoutPopup() {
                 I agree to terms, return policy, warranty policy, and delivery terms.
               </label>
               <button className="confirm-order-btn" onClick={handleConfirm} disabled={placing || loadingCart || cartItems.length === 0}>
-                {placing ? "Placing Order..." : "Place Order"}
+                {placing ? "Placing Order..." : paymentMethod === "cod" ? "Place COD Order" : "Review Payment"}
               </button>
               <div className="secure-badges">
                 <span><FaLock /> Secure payment</span>

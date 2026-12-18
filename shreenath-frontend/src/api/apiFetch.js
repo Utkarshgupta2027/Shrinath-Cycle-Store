@@ -8,6 +8,7 @@ export default function apiFetch(input, init = {}) {
   if (!url || !isApiRequest(url)) return nativeFetch(input, init);
 
   const headers = new Headers(init.headers || (typeof input !== "string" ? input.headers : undefined));
+  if (!headers.has("Accept")) headers.set("Accept", "application/json, */*;q=0.8");
   const token = getAccessToken();
   if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
 
