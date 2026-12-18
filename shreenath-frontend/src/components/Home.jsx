@@ -177,6 +177,7 @@ function Home() {
     const params = new URLSearchParams();
     if (filters.keyword) params.set("q", filters.keyword);
     if (filters.category) params.set("category", filters.category);
+    if (filters.brand) params.set("brand", filters.brand);
     if (filters.minPrice) params.set("minPrice", filters.minPrice);
     if (filters.maxPrice) params.set("maxPrice", filters.maxPrice);
     if (filters.inStockOnly) params.set("inStockOnly", "true");
