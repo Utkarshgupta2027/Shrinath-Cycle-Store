@@ -39,6 +39,10 @@ public class RefreshTokenStore {
         store.remove(normalize(phoneNumber));
     }
 
+    public void invalidate(String phoneNumber, String token) {
+        store.remove(normalize(phoneNumber), token);
+    }
+
     private String normalize(String s) {
         return s == null ? "" : s.trim();
     }

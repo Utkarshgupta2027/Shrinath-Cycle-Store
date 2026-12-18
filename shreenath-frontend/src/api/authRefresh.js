@@ -1,3 +1,4 @@
+import { getAccessToken, setAccessToken, clearStoredAuth } from "../utils/auth";
 import axios from "axios";
 import { API_BASE_URL } from "../config";
 
@@ -33,30 +34,26 @@ export function canRefreshRequest(url) {
 }
 
 export function clearAuthAndRedirect() {
-  localStorage.removeItem("token");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("user");
-  localStorage.removeItem("userId");
+  clearStoredAuth();
   if (window.location.pathname !== "/login") window.location.href = "/login";
 }
 
 export function refreshAccessToken() {
   if (refreshPromise) return refreshPromise;
-  const refreshToken = localStorage.getItem("refreshToken");
-  if (!refreshToken) {
-    clearAuthAndRedirect();
-    return Promise.reject(new Error("No refresh token is available."));
-  }
-
+  const previous = getAccessToken();
   refreshPromise = axios
-    .post(`${API_BASE_URL}/api/auth/refresh`, { refreshToken })
+    .post(`${API_BASE_URL}/api/auth/refresh`, null, {
+      withCredentials: true,
+      headers: { "X-Session-Request": "1" },
+      timeout: 15000,
+    })
     .then(({ data }) => {
-      if (!data?.token) throw new Error("Refresh response did not include an access token.");
-      localStorage.setItem("token", data.token);
+      if (!data?.token || getAccessToken() !== previous) throw new Error("Session changed or expired.");
+      setAccessToken(data.token);
       return data.token;
     })
     .catch((error) => {
-      clearAuthAndRedirect();
+      if (previous && getAccessToken() === previous && error.response?.status === 401) clearAuthAndRedirect();
       throw error;
     })
     .finally(() => { refreshPromise = null; });
@@ -65,8 +62,11 @@ export function refreshAccessToken() {
 
 export function installRefreshInterceptor(client) {
   client.interceptors.request.use((config) => {
-    const token = localStorage.getItem("token");
+    const token = getAccessToken();
     const requestUrl = config.url ? new URL(config.url, config.baseURL || API_BASE_URL).href : "";
+    if (isApiRequest(requestUrl) && new URL(requestUrl).pathname === "/api/auth/me/profile") {
+      config.withCredentials = true;
+    }
     if (token && isApiRequest(requestUrl)) {
       config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
@@ -77,7 +77,7 @@ export function installRefreshInterceptor(client) {
   client.interceptors.response.use((response) => response, async (error) => {
     const config = error.config;
     const requestUrl = config?.url ? new URL(config.url, config.baseURL || API_BASE_URL).href : "";
-    if (error.response?.status !== 401 || !config || config._authRetry || !canRefreshRequest(requestUrl)) {
+    if (!getAccessToken() || error.response?.status !== 401 || !config || config._authRetry || !canRefreshRequest(requestUrl)) {
       return Promise.reject(error);
     }
 

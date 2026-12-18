@@ -1,3 +1,4 @@
+import { getAccessToken } from "../utils/auth";
 import { canRefreshRequest, isApiRequest, refreshAccessToken } from "./authRefresh";
 
 const nativeFetch = window.fetch.bind(window);
@@ -7,13 +8,13 @@ export default function apiFetch(input, init = {}) {
   if (!url || !isApiRequest(url)) return nativeFetch(input, init);
 
   const headers = new Headers(init.headers || (typeof input !== "string" ? input.headers : undefined));
-  const token = localStorage.getItem("token");
+  const token = getAccessToken();
   if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
 
   const requestInit = { ...init, headers };
   const retryInput = typeof input === "string" ? input : input.clone();
   return nativeFetch(input, requestInit).then(async (response) => {
-    if (response.status !== 401 || !canRefreshRequest(url)) return response;
+    if (!token || response.status !== 401 || !canRefreshRequest(url)) return response;
 
     try {
       const refreshedToken = await refreshAccessToken();

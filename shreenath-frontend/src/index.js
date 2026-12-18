@@ -10,6 +10,10 @@ import { startKeepAlive } from './utils/keepAlive';
 import { preCacheData } from './utils/preCacheData';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 
+// Drop credentials left by older builds before rendering.
+localStorage.removeItem("token");
+localStorage.removeItem("refreshToken");
+
 // Apply the saved theme immediately — before React mounts —
 // so there's no flash of wrong theme on page load / refresh.
 syncThemeFromStorage();

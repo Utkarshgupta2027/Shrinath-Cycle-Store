@@ -1,3 +1,13 @@
+let accessToken = null;
+
+export function getAccessToken() {
+  return accessToken;
+}
+
+export function setAccessToken(token) {
+  accessToken = token;
+}
+
 export function getStoredUser() {
   return readStoredJson("user", null);
 }
@@ -50,11 +60,12 @@ export function isAdminUser(user = getStoredUser()) {
 }
 
 export function getAuthHeaders() {
-  const token = localStorage.getItem("token");
+  const token = getAccessToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 export function clearStoredAuth() {
+  setAccessToken(null);
   localStorage.removeItem("user");
   localStorage.removeItem("userId");
   localStorage.removeItem("token");

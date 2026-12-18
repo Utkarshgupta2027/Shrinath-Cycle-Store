@@ -1,3 +1,4 @@
+import AppContext from "../Context/Context";
 import React, { useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "../config";
 import axios from "../api/axiosInstance";
@@ -28,7 +29,7 @@ import {
   FaUserSecret,
 } from "react-icons/fa";
 import {
-  clearStoredAuth,
+  setAccessToken,
   getAuthHeaders,
   getStoredUser,
   normalizeStoredUser,
@@ -74,6 +75,7 @@ const defaultSettings = {
 
 export default function Settings() {
   const navigate = useNavigate();
+  const { logout } = React.useContext(AppContext);
   const [user, setUser] = useState(() => normalizeStoredUser(getStoredUser()));
   const [settings, setSettings] = useState(defaultSettings);
   const [statusMessage, setStatusMessage] = useState("");
@@ -232,7 +234,7 @@ export default function Settings() {
       const updatedUser = normalizeStoredUser(response.data.user);
       setUser(updatedUser);
       setStoredUser(updatedUser);
-      if (response.data.token) localStorage.setItem("token", response.data.token);
+      if (response.data.token) setAccessToken(response.data.token);
       showSuccess("Profile updated successfully.");
     } catch (error) {
       showError(getErrorMessage(error, "Failed to update profile."));
@@ -345,8 +347,8 @@ export default function Settings() {
     }
   };
 
-  const handleLogout = () => {
-    clearStoredAuth();
+  const handleLogout = async () => {
+    await logout();
     applyTheme("dark");
     notifyThemeChange("dark");
     navigate("/login", { state: { resetAuthForm: Date.now() } });
@@ -361,7 +363,7 @@ export default function Settings() {
     try {
       setDeletingAccount(true);
       await axios.delete(`${API_BASE}/api/auth/me`, { headers: getAuthHeaders() });
-      clearStoredAuth();
+      await logout();
       applyTheme("dark");
       notifyThemeChange("dark");
       navigate("/register");

@@ -1,3 +1,4 @@
+import AppContext from "../Context/Context";
 import apiFetch from "../api/apiFetch";
 import React, { useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "../config";
@@ -28,7 +29,7 @@ import {
   FaUserShield,
 } from "react-icons/fa";
 import {
-  clearStoredAuth,
+  setAccessToken,
   getAuthHeaders,
   getStoredUser,
   isAdminUser,
@@ -58,6 +59,7 @@ const getErrorMessage = (error, fallback) => {
 
 export default function UserAccount() {
   const navigate = useNavigate();
+  const { logout } = React.useContext(AppContext);
   const [user, setUser] = useState(() => normalizeStoredUser(getStoredUser()));
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -182,8 +184,8 @@ export default function UserAccount() {
     showSuccess("Notification settings saved.");
   };
 
-  const handleLogout = () => {
-    clearStoredAuth();
+  const handleLogout = async () => {
+    await logout();
     navigate("/login", { state: { resetAuthForm: Date.now() } });
   };
 
@@ -210,7 +212,7 @@ export default function UserAccount() {
       setUser(nextUser);
       setStoredUser(nextUser);
       if (response.data.token) {
-        localStorage.setItem("token", response.data.token);
+        setAccessToken(response.data.token);
       }
       setShowProfileForm(false);
       showSuccess("Profile updated successfully.");

@@ -72,10 +72,7 @@ const Cart = () => {
 
     try {
       const res = await axios.get(`${API_BASE}/cart/summary`, {
-        params: { userId, couponCode: code || "" },
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`
-        }
+        params: { userId, couponCode: code || "" }
       });
       setSummary(res.data);
       setAppliedCoupon(res.data.couponCode || "");
@@ -87,11 +84,7 @@ const Cart = () => {
       try {
         if (code) {
           const subtotal = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.quantity) || 0), 0);
-          const valRes = await axios.post(`${API_BASE}/coupon/validate`, { code, userId, subtotal }, {
-            headers: {
-              Authorization: `Bearer ${localStorage.getItem("token")}`
-            }
-          });
+          const valRes = await axios.post(`${API_BASE}/coupon/validate`, { code, userId, subtotal });
           const v = valRes.data;
           const deliveryCharges = 0;
           setSummary({
@@ -181,10 +174,7 @@ const Cart = () => {
     try {
       setLoadingAction(`wishlist-${item.id}`);
       const response = await axios.post(`${API_BASE}/cart/move-to-wishlist`, null, {
-        params: { userId, productId: item.id },
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`
-        }
+        params: { userId, productId: item.id }
       });
       setSavedItems((prev) => [item, ...prev.filter((saved) => saved.id !== item.id)]);
       setMessage(`${item.name} moved to wishlist and saved for later.`);

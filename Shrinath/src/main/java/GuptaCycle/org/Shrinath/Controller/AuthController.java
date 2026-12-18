@@ -9,6 +9,10 @@ import GuptaCycle.org.Shrinath.Security.RefreshTokenStore;
 import GuptaCycle.org.Shrinath.Service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.time.Duration;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -63,9 +67,20 @@ public class AuthController {
 
     // ─── Login ────────────────────────────────────────────────────────────────
 
-    /**
-     * Returns both an access token (24 h) and a refresh token (7 d).
-     */
+    @Value("${app.jwt.refresh-expiration-ms:604800000}")
+    private long refreshLifetimeMs;
+
+    @Value("${app.auth.cookie-secure:true}")
+    private boolean secureCookie;
+
+    private String refreshCookie(String token) {
+        return ResponseCookie.from("refreshToken", token)
+                .httpOnly(true).secure(secureCookie).sameSite(secureCookie ? "None" : "Strict")
+                .path("/api/auth")
+                .maxAge(token.isEmpty() ? Duration.ZERO : Duration.ofMillis(refreshLifetimeMs))
+                .build().toString();
+    }
+
     @PostMapping({"/login", "/signin"})
     public ResponseEntity<?> login(@RequestBody Map<String, String> loginRequest) {
         String phoneNumber = loginRequest.get("phoneNumber");
@@ -90,9 +105,8 @@ public class AuthController {
         // Store refresh token server-side (invalidated on logout)
         refreshTokenStore.save(user.getPhoneNumber(), refreshToken);
 
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie(refreshToken)).body(Map.of(
                 "token",        accessToken,
-                "refreshToken", refreshToken,
                 "userId",       user.getId(),
                 "username",     user.getName(),
                 "phoneNo",      user.getPhoneNumber(),
@@ -103,24 +117,13 @@ public class AuthController {
 
     // ─── Refresh Token ────────────────────────────────────────────────────────
 
-    /**
-     * Exchange a valid refresh token for a new access token.
-     *
-     * The JWT signature and expiry are the authoritative source of truth.
-     * We intentionally skip the in-memory store check here so that users
-     * remain logged in across server restarts / cold starts (the store is
-     * wiped on restart but the signed JWT is still valid). Logout explicitly
-     * invalidates the store entry so a revoked token is rejected on warm servers.
-     */
-    @PostMapping("/refresh")
-    public ResponseEntity<?> refresh(@RequestBody Map<String, String> body) {
-        String refreshToken = body.get("refreshToken");
-
+    // A custom header requires browser preflight against the configured CORS origin.
+    @PostMapping(value = "/refresh", headers = "X-Session-Request=1")
+    public ResponseEntity<?> refresh(@CookieValue(value = "refreshToken", required = false) String refreshToken) {
         if (isBlank(refreshToken)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "refreshToken is required."));
+            return ResponseEntity.status(401).build();
         }
 
-        // 1. JWT signature + expiry check
         if (!jwtUtils.validateJwtToken(refreshToken)) {
             return ResponseEntity.status(401)
                     .body(Map.of("message", "Refresh token is invalid or expired. Please log in again."));
@@ -134,7 +137,9 @@ public class AuthController {
 
         String phoneNumber = jwtUtils.getUserNameFromJwtToken(refreshToken);
 
-        // Issue a new access token
+        if (!refreshTokenStore.isValid(phoneNumber, refreshToken)) {
+            return ResponseEntity.status(401).build();
+        }
         String newAccessToken = jwtUtils.generateToken(phoneNumber);
         return ResponseEntity.ok(Map.of("token", newAccessToken));
     }
@@ -145,16 +150,12 @@ public class AuthController {
      * Invalidate the refresh token server-side.
      * The access token expires naturally (stateless); clients should drop it.
      */
-    @PostMapping("/logout")
-    public ResponseEntity<?> logout(@RequestBody(required = false) Map<String, String> body) {
-        if (body != null && !isBlank(body.get("refreshToken"))) {
-            String refreshToken = body.get("refreshToken");
-            if (jwtUtils.validateJwtToken(refreshToken)) {
-                String phoneNumber = jwtUtils.getUserNameFromJwtToken(refreshToken);
-                refreshTokenStore.invalidate(phoneNumber);
-            }
+    @PostMapping(value = "/logout", headers = "X-Session-Request=1")
+    public ResponseEntity<?> logout(@CookieValue(value = "refreshToken", required = false) String refreshToken) {
+        if (!isBlank(refreshToken) && jwtUtils.validateJwtToken(refreshToken) && jwtUtils.isRefreshToken(refreshToken)) {
+            refreshTokenStore.invalidate(jwtUtils.getUserNameFromJwtToken(refreshToken), refreshToken);
         }
-        return ResponseEntity.ok(Map.of("message", "Logged out successfully."));
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie("")).build();
     }
 
     // ─── Profile / Account ────────────────────────────────────────────────────
@@ -190,9 +191,15 @@ public class AuthController {
         }
         try {
             UserAccountResponse updated = authService.updateAccount(phoneNumber, request);
-            // Re-issue access token if phone changed
+            var response = ResponseEntity.ok();
+            if (!phoneNumber.equals(updated.getPhoneNumber())) {
+                refreshTokenStore.invalidate(phoneNumber);
+                String refresh = jwtUtils.generateRefreshToken(updated.getPhoneNumber());
+                refreshTokenStore.save(updated.getPhoneNumber(), refresh);
+                response.header(HttpHeaders.SET_COOKIE, refreshCookie(refresh));
+            }
             String newToken = jwtUtils.generateToken(updated.getPhoneNumber());
-            return ResponseEntity.ok(Map.of(
+            return response.body(Map.of(
                     "message", "Profile updated successfully.",
                     "token",   newToken,
                     "user",    updated

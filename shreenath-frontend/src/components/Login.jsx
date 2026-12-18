@@ -28,7 +28,8 @@ export default function Login() {
     try {
       const res = await apiFetch(`${API_BASE_URL}/api/auth/signin`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({
           phoneNumber: identifier.trim(),
           password,
@@ -44,13 +45,6 @@ export default function Login() {
           setMsg(data.message || "Invalid credentials");
         }
         return;
-      }
-
-      // Persist refresh token so the Axios interceptor can silently renew
-      // the session when the 24-hour access token expires, keeping the user
-      // logged in across app restarts without re-authenticating.
-      if (data.refreshToken) {
-        localStorage.setItem("refreshToken", data.refreshToken);
       }
 
       const user = {

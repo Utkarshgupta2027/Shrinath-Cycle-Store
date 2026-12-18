@@ -7,7 +7,7 @@ import AppContext from "./Context/Context";
 import { THEME_EVENT, syncThemeFromStorage } from "./utils/theme";
 import { trackPageView } from "./utils/analytics";
 import { gaTrackPageView } from "./utils/googleAnalytics";
-import { getStoredUser, isAdminUser } from "./utils/auth";
+import { isAdminUser } from "./utils/auth";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -58,7 +58,7 @@ function PageLoader() {
 }
 
 function AdminRoute({ children }) {
-  const user = getStoredUser();
+  const { user } = useContext(AppContext);
   const isAdmin = isAdminUser(user);
 
   if (!user) {

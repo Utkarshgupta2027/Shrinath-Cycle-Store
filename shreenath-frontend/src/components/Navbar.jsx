@@ -19,7 +19,7 @@ import {
   FaDownload,
 } from "react-icons/fa";
 import logo from "../assets/images/logo.png";
-import { getStoredUser, isAdminUser } from "../utils/auth";
+import { isAdminUser } from "../utils/auth";
 import AppContext from "../Context/Context";
 import { usePwaInstall } from "../Context/PwaInstallContext";
 import "../styles/components/Navbar.css";
@@ -89,8 +89,8 @@ const Navbar = () => {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     setShowUserMenu(false);
     setMobileOpen(false);
     navigate("/login", { state: { resetAuthForm: Date.now() } });

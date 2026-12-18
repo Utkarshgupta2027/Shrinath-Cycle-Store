@@ -1,11 +1,14 @@
+import { refreshAccessToken } from "../api/authRefresh";
+import { endSession } from "../api/axiosInstance";
 import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useCallback } from "react";
 import { API_BASE_URL } from "../config";
 import AppContext from "./Context";
-import { getStoredUser, setStoredUser, clearStoredAuth } from "../utils/auth";
+import { getStoredUser, setStoredUser, clearStoredAuth, setAccessToken, normalizeStoredUser } from "../utils/auth";
 
 const AppProvider = ({ children }) => {
-  const [user, setUser] = useState(getStoredUser());
+  const [user, setUser] = useState(null);
+  const [restoring, setRestoring] = useState(() => Boolean(getStoredUser()));
 
   // ── Sync guest cart init (avoids empty-cart flash on page load) ──────────────
   const getGuestCart = () => {
@@ -54,11 +57,7 @@ const AppProvider = ({ children }) => {
     }
 
     try {
-      const response = await apiFetch(`${API_BASE_URL}/api/cart/users/${currentUserId}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`
-        }
-      });
+      const response = await apiFetch(`${API_BASE_URL}/api/cart/users/${currentUserId}`);
       if (response.ok) {
         const data = await response.json();
         if (data?.items) {
@@ -82,11 +81,11 @@ const AppProvider = ({ children }) => {
 
   // Initial cart load and user synchronization
   useEffect(() => {
-    fetchCart();
-  }, [fetchCart]);
+    if (!restoring) fetchCart();
+  }, [fetchCart, restoring]);
 
   // Merge guest cart to backend after login
-  const mergeCart = async (userId, token) => {
+  const mergeCart = async (userId) => {
     const guestItems = getGuestCart();
     if (guestItems.length > 0) {
       for (const item of guestItems) {
@@ -97,10 +96,7 @@ const AppProvider = ({ children }) => {
             quantity: String(item.quantity)
           });
           await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
+            method: "POST"
           });
         } catch (err) {
           console.error("Failed to merge item to database cart", err);
@@ -114,60 +110,47 @@ const AppProvider = ({ children }) => {
   const login = async (userData, token) => {
     setStoredUser(userData);
     localStorage.setItem("userId", String(userData.id));
-    localStorage.setItem("token", token);
+    setAccessToken(token);
     setUser(userData);
-    await mergeCart(userData.id, token);
+    await mergeCart(userData.id);
   };
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     clearStoredAuth();
     setUser(null);
     setCart([]);
     setCartCount(0);
+    try {
+      await endSession();
+    } catch {
+      console.warn("Server logout failed. The refresh cookie may still be valid.");
+    }
   }, []);
 
-  // Verify user token and role with backend on mount.
-  // If the access token is expired (401), silently attempt a refresh before
-  // giving up, so users with a valid refresh token stay logged in.
+  // Cached profile data is only a hint to restore a session.
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
-    const fetchUserData = async (accessToken) => {
-      const response = await apiFetch(`${API_BASE_URL}/api/auth/me`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (!response.ok) throw Object.assign(new Error("auth"), { status: response.status });
-      const data = await response.json();
-      return {
-        id: data.id,
-        name: data.name,
-        username: data.name,
-        phoneNo: data.phoneNumber,
-        phoneNumber: data.phoneNumber,
-        email: data.email,
-        role: data.role,
-        verified: data.verified,
-      };
-    };
-
-    const verifyUser = async () => {
+    if (!restoring) return;
+    let cancelled = false;
+    const restore = async () => {
       try {
-        const normalized = await fetchUserData(token);
-        setUser(normalized);
-        setStoredUser(normalized);
-      } catch (err) {
-        if (err.status === 401 || err.status === 403) {
-          // The shared fetch adapter has already attempted the refresh once.
-          logout();
-        } else {
-          console.error("Failed to verify user token", err);
-        }
+        await refreshAccessToken();
+        if (cancelled) return;
+        const response = await apiFetch(`${API_BASE_URL}/api/auth/me`, { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error("Session verification failed");
+        const profile = normalizeStoredUser(await response.json());
+        if (cancelled) return;
+        setStoredUser(profile);
+        localStorage.setItem("userId", String(profile.id));
+        setUser(profile);
+      } catch {
+        if (!cancelled) clearStoredAuth();
+      } finally {
+        if (!cancelled) setRestoring(false);
       }
     };
-
-    verifyUser();
-  }, [logout]);
+    restore();
+    return () => { cancelled = true; };
+  }, [restoring]);
 
   const addToCart = async (product, quantity = 1) => {
     if (user?.id) {
@@ -178,10 +161,7 @@ const AppProvider = ({ children }) => {
           quantity: String(quantity)
         });
         const response = await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`
-          }
+          method: "POST"
         });
         if (response.ok) {
           await fetchCart(user.id);
@@ -231,10 +211,7 @@ const AppProvider = ({ children }) => {
           quantity: String(quantity)
         });
         const response = await apiFetch(`${API_BASE_URL}/api/cart/update?${params}`, {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`
-          }
+          method: "PUT"
         });
         if (response.ok) {
           await fetchCart(user.id);
@@ -273,10 +250,7 @@ const AppProvider = ({ children }) => {
           productId: String(productId)
         });
         const response = await apiFetch(`${API_BASE_URL}/api/cart/remove?${params}`, {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`
-          }
+          method: "DELETE"
         });
         if (response.ok) {
           await fetchCart(user.id);
@@ -307,10 +281,7 @@ const AppProvider = ({ children }) => {
           userId: String(user.id)
         });
         const response = await apiFetch(`${API_BASE_URL}/api/cart/clear?${params}`, {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`
-          }
+          method: "DELETE"
         });
         if (response.ok) {
           await fetchCart(user.id);
@@ -327,6 +298,8 @@ const AppProvider = ({ children }) => {
       return true;
     }
   };
+
+  if (restoring) return <div role="status">Checking session...</div>;
 
   return (
     <AppContext.Provider

@@ -14,7 +14,7 @@ import java.util.Date;
 /**
  * JWT utility for generating and validating access tokens and refresh tokens.
  *
- * Access token  — short-lived (default 24 h), used for API calls.
+ * Access token  — short-lived (default 15 min), used for API calls.
  * Refresh token — long-lived  (default 30 d), used to obtain a new access token.
  *
  * The two token types are distinguished by a "type" claim:
@@ -40,7 +40,7 @@ public class JwtUtils {
     // ─── Token Generation ─────────────────────────────────────────────────────
 
     /**
-     * Generate a short-lived access token (24 h by default).
+     * Generate a short-lived access token (15 min by default).
      */
     public String generateToken(String phoneOrUsername) {
         return buildToken(phoneOrUsername, jwtExpirationMs, TYPE_ACCESS);
@@ -107,6 +107,7 @@ public class JwtUtils {
                 .setSubject(subject)
                 .claim(CLAIM_TYPE, tokenType)
                 .setIssuedAt(new Date())
+                .setId(java.util.UUID.randomUUID().toString())
                 .setExpiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(getSigningKey(), SignatureAlgorithm.HS512)
                 .compact();

@@ -80,9 +80,7 @@ function CheckoutPopup() {
   const loadSavedAddresses = useCallback(async () => {
     if (!userId) return;
     try {
-      const res = await apiFetch(`${API_BASE}/addresses`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-      });
+      const res = await apiFetch(`${API_BASE}/addresses`);
       if (res.ok) {
         const backendAddrs = await res.json();
         if (Array.isArray(backendAddrs) && backendAddrs.length > 0) {
@@ -283,7 +281,7 @@ function CheckoutPopup() {
     // Also persist to backend
     try {
       const existingBackendId = typeof selectedAddressId === "number" ? selectedAddressId : null;
-      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` };
+      const headers = { "Content-Type": "application/json" };
       if (existingBackendId) {
         await apiFetch(`${API_BASE}/addresses/${existingBackendId}`, { method: "PUT", headers, body: JSON.stringify(addressForm) });
       } else {
