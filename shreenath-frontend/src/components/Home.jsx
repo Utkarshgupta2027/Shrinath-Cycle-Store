@@ -1,3 +1,4 @@
+import useListRequest from "../api/useListRequest";
 import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useRef, useCallback, useContext } from "react";
 import { API_BASE_URL } from "../config";
@@ -140,7 +141,9 @@ const STORE_FEATURES = [
 ];
 
 function Home() {
-  const [products, setProducts] = useState([]);
+  const { items: products, status, load } = useListRequest();
+  const searchLoading = status === "loading";
+  const productFetchError = status === "error";
   const [brands, setBrands] = useState([]);
   const [wishlistIds, setWishlistIds] = useState([]);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -148,13 +151,9 @@ function Home() {
   const [loadingCart, setLoadingCart] = useState(null);
   const [toastMsg, setToastMsg] = useState("");
   const [notifyProduct, setNotifyProduct] = useState(null); // NotifyMeModal target
-  const [searchLoading, setSearchLoading] = useState(false);
   const [activeFilters, setActiveFilters] = useState({});
-  const [productFetchError, setProductFetchError] = useState(false);
-  const retryTimeoutRef = useRef(null);
   const sliderRef = useRef(null);
   const autoSlideRef = useRef(null);
-  const searchDebounceRef = useRef(null);
   const { user, addToCart } = useContext(AppContext);
   const location = useLocation();
   const navigate = useNavigate();
@@ -173,7 +172,7 @@ function Home() {
 
   // Feature 9 — fetch products from backend search API
   // Includes exponential-backoff retry to handle Render free-tier cold starts
-  const fetchProducts = useCallback((filters = {}, retryCount = 0) => {
+  const fetchProducts = useCallback((filters = {}, debounceMs = 0) => {
     const params = new URLSearchParams();
     if (filters.keyword) params.set("q", filters.keyword);
     if (filters.category) params.set("category", filters.category);
@@ -186,45 +185,19 @@ function Home() {
     const url = hasFilters
       ? `${API_BASE_URL}/api/products/search?${params.toString()}`
       : `${API_BASE_URL}/api/products`;
-    setSearchLoading(true);
-    setProductFetchError(false);
-    apiFetch(url)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        const results = Array.isArray(data) ? data : [];
-        setProducts(results);
-        setProductFetchError(false);
-        // Track search analytics — only when a keyword was actually typed
-        if (filters.keyword && filters.keyword.trim().length >= 2) {
-          trackSearch(filters.keyword.trim(), results.length);
-        }
-      })
-      .catch((err) => {
-        console.error("Product fetch error (attempt", retryCount + 1, "):", err);
-        const MAX_RETRIES = 5;
-        if (retryCount < MAX_RETRIES) {
-          const delay = Math.min(2000 * Math.pow(2, retryCount), 32000);
-          retryTimeoutRef.current = setTimeout(() => fetchProducts(filters, retryCount + 1), delay);
-        } else {
-          setProductFetchError(true);
-        }
-      })
-      .finally(() => setSearchLoading(false));
-  }, []);
-
-  // Cleanup retry timer on unmount
-  useEffect(() => {
-    return () => { if (retryTimeoutRef.current) clearTimeout(retryTimeoutRef.current); };
-  }, []);
-
-  // Handle filter bar changes (debounced 350ms)
-  const handleFilterChange = useCallback((filters) => {
     setActiveFilters(filters);
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => fetchProducts(filters), 350);
+    load(url, {
+      debounceMs,
+      retries: 5,
+      onSuccess: (results) => {
+        const keyword = filters.keyword?.trim();
+        if (keyword?.length >= 2) trackSearch(keyword, results.length);
+      },
+    });
+  }, [load]);
+
+  const handleFilterChange = useCallback((filters) => {
+    fetchProducts(filters, 350);
   }, [fetchProducts]);
 
   // Initial product load (handles URL search/category query params)
@@ -657,7 +630,8 @@ function Home() {
 
           <div className="featured-meta-row">
             <span className="featured-meta-pill">
-              Showing {productsToRender.length} {productsToRender.length === 1 ? "product" : "products"}
+              {searchLoading ? "Loading products..." : productFetchError ? "Products unavailable" :
+                `Showing ${productsToRender.length} ${productsToRender.length === 1 ? "product" : "products"}`}
             </span>
             {activeCategory !== "All" && (
               <span className="featured-meta-pill active-filter">
@@ -668,7 +642,7 @@ function Home() {
 
           <SearchFilterBar
             onFilterChange={handleFilterChange}
-            totalResults={searchLoading ? undefined : productsToRender.length}
+            totalResults={searchLoading || productFetchError ? undefined : productsToRender.length}
             initialKeyword={searchQuery}
           />
 
@@ -699,7 +673,7 @@ function Home() {
 
           {/* Product grid */}
           <div className="product-grid">
-            {searchLoading && products.length === 0 ? (
+            {searchLoading ? (
               <div className="empty-products" style={{ flexDirection: "column", gap: "1rem" }}>
                 <span className="spinner" style={{ width: "2.5rem", height: "2.5rem", border: "4px solid var(--accent-primary)", borderTopColor: "transparent", borderRadius: "50%", display: "inline-block", animation: "spin 0.8s linear infinite" }} />
                 <p style={{ marginTop: "0.75rem", fontWeight: 500 }}>Loading products… the server may be waking up, please wait a moment.</p>
@@ -707,7 +681,7 @@ function Home() {
             ) : productFetchError ? (
               <div className="empty-products" style={{ flexDirection: "column", gap: "1rem" }}>
                 <FaFilter />
-                <p>Could not load products. The server may be starting up.</p>
+                <p>Could not load products. Please try again.</p>
                 <button
                   className="reset-filter-btn"
                   onClick={() => fetchProducts(activeFilters)}

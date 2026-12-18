@@ -1,5 +1,5 @@
 import AppContext from "../Context/Context";
-import apiFetch from "../api/apiFetch";
+import useListRequest from "../api/useListRequest";
 import React, { useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "../config";
 import axios from "../api/axiosInstance";
@@ -61,8 +61,6 @@ export default function UserAccount() {
   const navigate = useNavigate();
   const { logout } = React.useContext(AppContext);
   const [user, setUser] = useState(() => normalizeStoredUser(getStoredUser()));
-  const [orders, setOrders] = useState([]);
-  const [ordersLoading, setOrdersLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [showProfileForm, setShowProfileForm] = useState(false);
@@ -96,6 +94,8 @@ export default function UserAccount() {
   });
 
   const userId = user?.id;
+  const { items: orders, status: ordersStatus, retry: retryOrders } =
+    useListRequest(userId ? `${API_BASE}/api/orders/user/${userId}` : null);
   const defaultAddress = useMemo(
     () => ({
       id: "default-store-support",
@@ -143,20 +143,6 @@ export default function UserAccount() {
       setNotifications({ orderUpdates: true, offers: true, priceDrops: true });
     }
   }, [defaultAddress, user]);
-
-  useEffect(() => {
-    if (!userId) return;
-
-    setOrdersLoading(true);
-    apiFetch(`${API_BASE}/api/orders/user/${userId}`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch orders");
-        return res.json();
-      })
-      .then((data) => setOrders(Array.isArray(data) ? data : []))
-      .catch(() => setOrders([]))
-      .finally(() => setOrdersLoading(false));
-  }, [userId]);
 
   const showSuccess = (text) => {
     setError("");
@@ -478,8 +464,12 @@ export default function UserAccount() {
             <span>Order history, status, tracking, invoice</span>
           </div>
 
-          {ordersLoading ? (
+          {ordersStatus === "loading" ? (
             <div className="account-empty-inline">Loading orders...</div>
+          ) : ordersStatus === "error" ? (
+            <div className="account-empty-inline" role="alert">
+              Unable to load orders. <button type="button" onClick={retryOrders}>Retry</button>
+            </div>
           ) : latestOrders.length > 0 ? (
             <div className="account-order-list">
               {latestOrders.map((order) => (

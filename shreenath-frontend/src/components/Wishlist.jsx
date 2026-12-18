@@ -1,5 +1,6 @@
+import useListRequest from "../api/useListRequest";
 import apiFetch from "../api/apiFetch";
-import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
+import React, { useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -26,11 +27,11 @@ export default function Wishlist() {
   const user = getStoredUser();
   const userId = user?.id;
 
-  const [wishlist, setWishlist] = useState([]);
-  const [recommendedProducts, setRecommendedProducts] = useState([]);
-  const [error, setError] = useState("");
+  const { items: wishlist, setItems: setWishlist, status, retry } =
+    useListRequest(userId ? `${API_BASE}/wishlist/${userId}` : null);
+  const { items: recommendedProducts, status: recommendationStatus, retry: retryRecommendations } =
+    useListRequest(userId ? `${API_BASE}/products` : null);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState("");
   const [priceAlerts, setPriceAlerts] = useState([]);
 
@@ -38,37 +39,6 @@ export default function Wishlist() {
     () => wishlist.map((item) => Number(item.productId)),
     [wishlist]
   );
-
-  const fetchWishlist = useCallback(async () => {
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-      const res = await apiFetch(`${API_BASE}/wishlist/${userId}`);
-      if (!res.ok) throw new Error("Failed to fetch wishlist");
-      const data = await res.json();
-      setWishlist(Array.isArray(data) ? data : []);
-    } catch {
-      setError("Unable to load wishlist. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
-
-  useEffect(() => {
-    fetchWishlist();
-  }, [fetchWishlist]);
-
-  useEffect(() => {
-    apiFetch(`${API_BASE}/products`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setRecommendedProducts(Array.isArray(data) ? data : []))
-      .catch(() => setRecommendedProducts([]));
-  }, []);
 
   const formatMoney = (value) => `Rs. ${Number(value || 0).toLocaleString("en-IN")}`;
 
@@ -233,7 +203,7 @@ export default function Wishlist() {
     );
   }
 
-  if (loading) {
+  if (status === "loading") {
     return (
       <div className="wishlist-page">
         <div className="wishlist-loading">Loading your wishlist...</div>
@@ -252,17 +222,20 @@ export default function Wishlist() {
           <div>
             <span className="wishlist-eyebrow">Saved favourites</span>
             <h1>My Wishlist</h1>
-            <p>{wishlist.length} saved {wishlist.length === 1 ? "product" : "products"} ready for your next ride.</p>
+            {status === "success" && <p>{wishlist.length} saved {wishlist.length === 1 ? "product" : "products"} ready for your next ride.</p>}
           </div>
           <button className="share-wishlist-btn" onClick={handleShareWishlist} disabled={wishlist.length === 0}>
             <FaShareAlt /> Share Wishlist
           </button>
         </header>
 
-        {error && <div className="wishlist-error">{error}</div>}
         {message && <div className="wishlist-message">{message}</div>}
 
-        {wishlist.length === 0 ? (
+        {status === "error" ? (
+          <div className="wishlist-error" role="alert">
+            Unable to load your wishlist. <button type="button" onClick={retry}>Retry</button>
+          </div>
+        ) : wishlist.length === 0 ? (
           <div className="wishlist-empty-state">
             <FaHeart className="empty-icon" />
             <h2>Your wishlist is empty</h2>
@@ -378,7 +351,13 @@ export default function Wishlist() {
             <span>Recommended products you may also like</span>
           </div>
 
-          {recommendedToShow.length > 0 ? (
+          {recommendationStatus === "loading" ? (
+            <p className="recommendation-empty" role="status">Loading recommendations...</p>
+          ) : recommendationStatus === "error" ? (
+            <div className="wishlist-error" role="alert">
+              Unable to load recommendations. <button type="button" onClick={retryRecommendations}>Retry</button>
+            </div>
+          ) : recommendedToShow.length > 0 ? (
             <div className="recommendation-grid">
               {recommendedToShow.map((product) => (
                 <Link to={`/product/${product.id}`} className="recommendation-card" key={product.id}>
