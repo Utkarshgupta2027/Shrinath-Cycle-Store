@@ -1,6 +1,6 @@
 import { getStoredUser, normalizeStoredUser, readStoredJson, setStoredUser } from "./utils/auth";
 import { downloadBlob } from "./utils/browser";
-import { DEFAULT_THEME, applyTheme, getStoredTheme, normalizeTheme } from "./utils/theme";
+import { DEFAULT_THEME, setAccountTheme, applyTheme, getStoredTheme, normalizeTheme } from "./utils/theme";
 
 describe("auth storage helpers", () => {
   beforeEach(() => {
@@ -54,12 +54,15 @@ describe("auth storage helpers", () => {
     expect(localStorage.getItem("broken")).toBeNull();
   });
 
-  test("getStoredTheme falls back to default theme for corrupted settings", () => {
+  test("server theme is isolated by account and ignores legacy local preferences", () => {
     localStorage.setItem("user", JSON.stringify({ id: 5, name: "Theme User" }));
-    localStorage.setItem("settingsCenter:5", "{bad-json");
+    localStorage.setItem("settingsCenter:5", JSON.stringify({ theme: "light" }));
 
     expect(getStoredTheme()).toBe(DEFAULT_THEME);
-    expect(localStorage.getItem("settingsCenter:5")).toBeNull();
+    setAccountTheme(5, "light");
+    expect(getStoredTheme()).toBe("light");
+    expect(getStoredTheme({ id: 6 })).toBe(DEFAULT_THEME);
+    setAccountTheme(null);
   });
 
   test("applyTheme normalizes unknown values and updates the document", () => {

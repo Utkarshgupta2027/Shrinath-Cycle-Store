@@ -32,6 +32,9 @@ public class AuthController {
     @Autowired
     private RefreshTokenStore refreshTokenStore;
 
+    @Autowired
+    private GuptaCycle.org.Shrinath.Repository.LoginSessionRepository sessions;
+
     // ─── Register ─────────────────────────────────────────────────────────────
 
     /**
@@ -82,7 +85,8 @@ public class AuthController {
     }
 
     @PostMapping({"/login", "/signin"})
-    public ResponseEntity<?> login(@RequestBody Map<String, String> loginRequest) {
+    public ResponseEntity<?> login(@RequestBody Map<String, String> loginRequest,
+            @RequestHeader(value = "User-Agent", required = false) String agent) {
         String phoneNumber = loginRequest.get("phoneNumber");
         String identifier  = isBlank(phoneNumber) ? loginRequest.get("email") : phoneNumber;
         String password    = loginRequest.get("password");
@@ -98,12 +102,12 @@ public class AuthController {
                     .body(Map.of("message", "Invalid phone number/email or password."));
         }
 
-        String accessToken  = jwtUtils.generateToken(user.getPhoneNumber());
         String refreshToken = jwtUtils.generateRefreshToken(user.getPhoneNumber());
         String role         = authService.getRoleForPhoneNumber(user.getPhoneNumber());
 
         // Store refresh token server-side (invalidated on logout)
-        refreshTokenStore.save(user.getPhoneNumber(), refreshToken);
+        refreshTokenStore.save(user.getId(), refreshToken, agent, refreshLifetimeMs);
+        String accessToken = jwtUtils.generateToken(user.getPhoneNumber(), jwtUtils.sessionId(refreshToken));
 
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie(refreshToken)).body(Map.of(
                 "token",        accessToken,
@@ -140,7 +144,7 @@ public class AuthController {
         if (!refreshTokenStore.isValid(phoneNumber, refreshToken)) {
             return ResponseEntity.status(401).build();
         }
-        String newAccessToken = jwtUtils.generateToken(phoneNumber);
+        String newAccessToken = jwtUtils.generateToken(phoneNumber, jwtUtils.sessionId(refreshToken));
         return ResponseEntity.ok(Map.of("token", newAccessToken));
     }
 
@@ -153,7 +157,7 @@ public class AuthController {
     @PostMapping(value = "/logout", headers = "X-Session-Request=1")
     public ResponseEntity<?> logout(@CookieValue(value = "refreshToken", required = false) String refreshToken) {
         if (!isBlank(refreshToken) && jwtUtils.validateJwtToken(refreshToken) && jwtUtils.isRefreshToken(refreshToken)) {
-            refreshTokenStore.invalidate(jwtUtils.getUserNameFromJwtToken(refreshToken), refreshToken);
+            refreshTokenStore.invalidate(refreshToken);
         }
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie("")).build();
     }
@@ -192,13 +196,15 @@ public class AuthController {
         try {
             UserAccountResponse updated = authService.updateAccount(phoneNumber, request);
             var response = ResponseEntity.ok();
+            String sessionId = jwtUtils.sessionId(authHeader.substring(7));
             if (!phoneNumber.equals(updated.getPhoneNumber())) {
-                refreshTokenStore.invalidate(phoneNumber);
+                sessions.revoke(updated.getId(), null);
                 String refresh = jwtUtils.generateRefreshToken(updated.getPhoneNumber());
-                refreshTokenStore.save(updated.getPhoneNumber(), refresh);
+                refreshTokenStore.save(updated.getId(), refresh, "Phone number updated", refreshLifetimeMs);
+                sessionId = jwtUtils.sessionId(refresh);
                 response.header(HttpHeaders.SET_COOKIE, refreshCookie(refresh));
             }
-            String newToken = jwtUtils.generateToken(updated.getPhoneNumber());
+            String newToken = jwtUtils.generateToken(updated.getPhoneNumber(), sessionId);
             return response.body(Map.of(
                     "message", "Profile updated successfully.",
                     "token",   newToken,
@@ -234,7 +240,6 @@ public class AuthController {
         }
         try {
             authService.deleteAccount(phoneNumber);
-            refreshTokenStore.invalidate(phoneNumber); // Clean up refresh token too
             return ResponseEntity.ok(Map.of("message", "Account deleted successfully."));
         } catch (RuntimeException ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));

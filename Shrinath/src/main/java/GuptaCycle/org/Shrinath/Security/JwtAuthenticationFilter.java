@@ -31,6 +31,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private JwtUtils jwtUtils;
 
     @Autowired
+    private RefreshTokenStore sessions;
+
+    @Autowired
     private AuthService authService;
 
     @Override
@@ -45,6 +48,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (jwtUtils.validateJwtToken(token) && jwtUtils.isAccessToken(token)) {
                 // Only ACCESS tokens authenticate API requests
                 String phoneNumber = jwtUtils.getUserNameFromJwtToken(token);
+                if (!sessions.isValid(phoneNumber, token)) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 String role = authService.getRoleForPhoneNumber(phoneNumber);
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(

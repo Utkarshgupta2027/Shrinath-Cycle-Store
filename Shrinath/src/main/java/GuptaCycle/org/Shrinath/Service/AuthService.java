@@ -32,6 +32,9 @@ public class AuthService {
     private BCryptPasswordEncoder passwordEncoder;
 
     @Autowired
+    private GuptaCycle.org.Shrinath.Repository.LoginSessionRepository sessions;
+
+    @Autowired
     private WishlistRepository wishlistRepository;
 
     @Autowired
@@ -325,6 +328,7 @@ public class AuthService {
     public void deleteAccount(String phoneNumber) {
         User user = findByPhoneNumber(phoneNumber);
 
+        sessions.deleteByUserId(user.getId());
         // 1. Delete wishlist items (JPA @ManyToOne FK on user)
         wishlistRepository.deleteByUser(user);
 

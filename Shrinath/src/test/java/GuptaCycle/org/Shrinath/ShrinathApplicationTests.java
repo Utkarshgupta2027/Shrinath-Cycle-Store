@@ -16,10 +16,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ShrinathApplicationTests {
 
     @Test
-    void adminUsersRequiresServerSideAdminRole(@Autowired MockMvc mvc, @Autowired JwtUtils jwt) throws Exception {
+    @org.springframework.transaction.annotation.Transactional
+    void adminUsersRequiresServerSideAdminRole(@Autowired MockMvc mvc, @Autowired JwtUtils jwt,
+            @Autowired GuptaCycle.org.Shrinath.Repository.UserRepository users,
+            @Autowired GuptaCycle.org.Shrinath.Security.RefreshTokenStore sessions) throws Exception {
+        var user = new GuptaCycle.org.Shrinath.Model.User();
+        user.setPhoneNumber("customer-test");
+        user.setEmail("customer@example.test");
+        user.setPassword("unused");
+        String refresh = jwt.generateRefreshToken("customer-test");
+        sessions.save(users.save(user).getId(), refresh, "Test", 60000);
         mvc.perform(get("/api/auth/admin/users")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/admin/users")
-                .header("Authorization", "Bearer " + jwt.generateToken("customer-test"))
+                .header("Authorization", "Bearer " + jwt.generateToken("customer-test", jwt.sessionId(refresh)))
                 .header("X-Role", "ADMIN"))
             .andExpect(status().isForbidden());
     }

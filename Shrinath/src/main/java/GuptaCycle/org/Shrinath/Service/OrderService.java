@@ -162,7 +162,7 @@ public class OrderService {
             couponService.incrementUsage(savedOrder.getCouponCode());
         }
         if (savedOrder.getUserId() != null && (markPaid || "COD".equalsIgnoreCase(savedOrder.getPaymentMethod()))) {
-            userRepository.findById(savedOrder.getUserId()).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
+            userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
         }
 
         return savedOrder;
@@ -207,11 +207,11 @@ public class OrderService {
         Order savedOrder = orderRepo.save(order);
 
         if (codPaymentCompleted) {
-            userRepository.findById(savedOrder.getUserId())
+            userRepository.findWithPreferencesById(savedOrder.getUserId())
                     .ifPresent(user -> emailService.sendPaymentUpdateEmail(user.getEmail(), savedOrder));
         }
 
-        userRepository.findById(savedOrder.getUserId())
+        userRepository.findWithPreferencesById(savedOrder.getUserId())
                 .ifPresent(user -> notifyStatusUpdate(user, savedOrder, normalizedStatus));
         return savedOrder;
     }
@@ -225,7 +225,7 @@ public class OrderService {
             order.setPaymentStatus("PAID");
             order.setPaidAt(LocalDateTime.now());
             Order savedOrder = orderRepo.save(order);
-            userRepository.findById(savedOrder.getUserId())
+            userRepository.findWithPreferencesById(savedOrder.getUserId())
                     .ifPresent(user -> emailService.sendPaymentUpdateEmail(user.getEmail(), savedOrder));
             return savedOrder;
         } else {
@@ -282,9 +282,9 @@ public class OrderService {
         }
 
         Order savedOrder = orderRepo.save(order);
-        userRepository.findById(savedOrder.getUserId()).ifPresent(user -> {
-            emailService.sendCancellationEmail(user.getEmail(), savedOrder);
-            smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: cancellation update for "
+        userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> {
+            if (enabled(user, "emailNotifications")) emailService.sendCancellationEmail(user.getEmail(), savedOrder);
+            if (enabled(user, "smsNotifications")) smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: cancellation update for "
                     + getProductNames(savedOrder) + " is " + savedOrder.getStatus() + ".");
         });
         return savedOrder;
@@ -310,9 +310,9 @@ public class OrderService {
         order.setUpdatedAt(LocalDateTime.now());
 
         Order savedOrder = orderRepo.save(order);
-        userRepository.findById(savedOrder.getUserId()).ifPresent(user -> {
-            emailService.sendRefundEmail(user.getEmail(), savedOrder);
-            smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: refund processed for "
+        userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> {
+            if (enabled(user, "emailNotifications")) emailService.sendRefundEmail(user.getEmail(), savedOrder);
+            if (enabled(user, "smsNotifications")) smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: refund processed for "
                     + getProductNames(savedOrder) + ". Refund ID: " + savedOrder.getRefundId());
         });
         return savedOrder;
@@ -338,9 +338,9 @@ public class OrderService {
         entity.setPreferredResolution(defaultString(request.getPreferredResolution()));
         ReturnExchangeRequest savedRequest = returnExchangeRequestRepository.save(entity);
 
-        userRepository.findById(userId).ifPresent(user -> {
-            emailService.sendReturnExchangeEmail(user.getEmail(), order, savedRequest.getRequestType(), savedRequest.getStatus());
-            smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: " + savedRequest.getRequestType()
+        userRepository.findWithPreferencesById(userId).ifPresent(user -> {
+            if (enabled(user, "emailNotifications")) emailService.sendReturnExchangeEmail(user.getEmail(), order, savedRequest.getRequestType(), savedRequest.getStatus());
+            if (enabled(user, "smsNotifications")) smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: " + savedRequest.getRequestType()
                     + " request received for " + getProductNames(order) + ".");
         });
         return savedRequest;
@@ -366,11 +366,11 @@ public class OrderService {
             orderRepo.save(order);
         }
 
-        userRepository.findById(savedRequest.getUserId()).ifPresent(user -> {
+        userRepository.findWithPreferencesById(savedRequest.getUserId()).ifPresent(user -> {
             Order order = getOrderById(savedRequest.getOrderId());
-            emailService.sendReturnExchangeEmail(user.getEmail(), order,
+            if (enabled(user, "emailNotifications")) emailService.sendReturnExchangeEmail(user.getEmail(), order,
                     savedRequest.getRequestType(), savedRequest.getStatus());
-            smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: " + savedRequest.getRequestType()
+            if (enabled(user, "smsNotifications")) smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: " + savedRequest.getRequestType()
                     + " request for " + getProductNames(order) + " is " + savedRequest.getStatus() + ".");
         });
         return savedRequest;
@@ -442,7 +442,7 @@ public class OrderService {
         order.setUpdatedAt(LocalDateTime.now());
 
         Order savedOrder = orderRepo.save(order);
-        userRepository.findById(savedOrder.getUserId()).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
+        userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
         return savedOrder;
     }
 
@@ -553,16 +553,20 @@ public class OrderService {
         return value == null ? "" : value.trim();
     }
 
+    private boolean enabled(User user, String key) {
+        return !"false".equals(user.getPreferences().get(key));
+    }
+
     private void notifyOrderConfirmation(User user, Order order) {
         String productNames = getProductNames(order);
         String orderIdStr   = String.valueOf(order.getId());
 
         // Email
-        emailService.sendOrderConfirmationEmail(user.getEmail(), order);
+        if (enabled(user, "emailNotifications")) emailService.sendOrderConfirmationEmail(user.getEmail(), order);
         emailService.sendNewOrderAdminNotification(adminEmail, order);
 
         // SMS to customer (Fast2SMS primary → Twilio fallback)
-        smsService.sendOrderConfirmationSms(user.getPhoneNumber(), productNames, orderIdStr);
+        if (enabled(user, "smsNotifications")) smsService.sendOrderConfirmationSms(user.getPhoneNumber(), productNames, orderIdStr);
 
         // WhatsApp to admin (CallMeBot free → Twilio sandbox fallback)
         String waMsg = "🛒 *New Order #" + orderIdStr + "*\n"
@@ -574,8 +578,9 @@ public class OrderService {
     }
 
     private void notifyStatusUpdate(User user, Order order, String normalizedStatus) {
-        emailService.sendShippingUpdateEmail(user.getEmail(), order, normalizedStatus);
+        if (enabled(user, "emailNotifications")) emailService.sendShippingUpdateEmail(user.getEmail(), order, normalizedStatus);
 
+        if (!enabled(user, "smsNotifications")) return;
         // Use dedicated dispatch SMS for SHIPPED with AWB details
         if ("SHIPPED".equals(normalizedStatus)) {
             smsService.sendDispatchSms(

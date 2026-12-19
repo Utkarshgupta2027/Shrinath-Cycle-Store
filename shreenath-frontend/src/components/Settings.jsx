@@ -1,5 +1,5 @@
 import AppContext from "../Context/Context";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { API_BASE_URL } from "../config";
 import axios from "../api/axiosInstance";
 import { Link, useNavigate } from "react-router-dom";
@@ -30,11 +30,10 @@ import {
   setAccessToken,
   getAuthHeaders,
   normalizeStoredUser,
-  readStoredJson,
   setStoredUser,
 } from "../utils/auth";
 import { downloadBlob } from "../utils/browser";
-import { applyTheme, getSettingsKey, notifyThemeChange } from "../utils/theme";
+import { applyTheme, setAccountTheme, notifyThemeChange } from "../utils/theme";
 import "../styles/components/Settings.css";
 
 const API_BASE = API_BASE_URL;
@@ -48,7 +47,6 @@ const getErrorMessage = (error, fallbackMessage) => {
 };
 
 const defaultSettings = {
-  twoFactorEnabled: false,
   emailNotifications: true,
   smsNotifications: true,
   pushNotifications: true,
@@ -58,9 +56,6 @@ const defaultSettings = {
   theme: "dark",
   language: "English",
   region: "India",
-  connectedAccounts: {
-    google: false,
-  },
   paymentMethods: [
     { id: "upi", label: "UPI", detail: "Add UPI during checkout", type: "UPI" },
     { id: "store", label: "Pay at Store", detail: "Available for eligible orders", type: "Offline" },
@@ -89,53 +84,24 @@ export default function Settings() {
     newPassword: "",
     confirmPassword: "",
   });
-  const settingsKey = useMemo(() => (user?.id ? getSettingsKey(user.id) : null), [user?.id]);
+  const [loadStatus, setLoadStatus] = useState("loading");
+  const [reload, setReload] = useState(0);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!user?.id || !settingsKey) return;
-
-    try {
-      const stored = readStoredJson(settingsKey, {});
-      const nextSettings = {
-        ...defaultSettings,
-        ...stored,
-        connectedAccounts: {
-          ...defaultSettings.connectedAccounts,
-          ...(stored.connectedAccounts || {}),
-        },
-        paymentMethods: stored.paymentMethods || defaultSettings.paymentMethods,
-        loginHistory: stored.loginHistory || [],
-        devices: stored.devices || [],
-      };
-
-      const currentDevice = {
-        id: "current-browser",
-        name: "Current browser",
-        location: "Recent login",
-        active: true,
-        lastUsed: new Date().toISOString(),
-      };
-
-      const currentLogin = {
-        id: `login-${Date.now()}`,
-        device: "Current browser",
-        location: "Local session",
-        time: new Date().toISOString(),
-      };
-
-      const devices = [
-        currentDevice,
-        ...nextSettings.devices.filter((device) => device.id !== currentDevice.id),
-      ].slice(0, 4);
-
-      const loginHistory = [currentLogin, ...nextSettings.loginHistory].slice(0, 5);
-
-      setSettings({ ...nextSettings, devices, loginHistory });
-      localStorage.setItem(settingsKey, JSON.stringify({ ...nextSettings, devices, loginHistory }));
-    } catch {
-      setSettings(defaultSettings);
-    }
-  }, [settingsKey, user?.id]);
+    if (!user?.id) return;
+    const controller = new AbortController();
+    setLoadStatus("loading");
+    axios.get(`${API_BASE}/api/auth/me/settings`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setSettings({ ...defaultSettings, ...data.preferences, devices: data.devices, loginHistory: data.loginHistory });
+        setAccountTheme(user.id, data.preferences.theme);
+        setLoadStatus("ready");
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadStatus("error"); });
+    return () => controller.abort();
+  }, [user?.id, reload]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -147,38 +113,19 @@ export default function Settings() {
     });
   }, [user]);
 
-  useEffect(() => {
-    applyTheme(settings.theme);
-    notifyThemeChange(settings.theme);
-  }, [settings.theme]);
-
-  useEffect(() => {
-    if (!user?.id) return;
-
-    axios
-      .get(`${API_BASE}/api/auth/me`, { headers: getAuthHeaders() })
-      .then((response) => {
-        const nextUser = normalizeStoredUser(response.data);
-        updateUser(nextUser);
-        setStoredUser(nextUser);
-      })
-      .catch(() => {});
-  }, [user?.id, updateUser]);
-
-  const persistSettings = (nextSettings, message = "Settings saved.") => {
-    setSettings(nextSettings);
-    if (settingsKey) {
-      localStorage.setItem(settingsKey, JSON.stringify(nextSettings));
+  const updateSetting = async (key, value, message) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const { data } = await axios.patch(`${API_BASE}/api/auth/me/settings`, { [key]: value });
+      setSettings(previous => ({ ...previous, ...data }));
+      setAccountTheme(user.id, data.theme);
+      showSuccess(message);
+    } catch {
+      showError("Could not save your preference. Please try again.");
+    } finally {
+      setSaving(false);
     }
-    if (nextSettings.theme) {
-      applyTheme(nextSettings.theme);
-      notifyThemeChange(nextSettings.theme);
-    }
-    showSuccess(message);
-  };
-
-  const updateSetting = (key, value, message) => {
-    persistSettings({ ...settings, [key]: value }, message);
   };
 
   const showSuccess = (message) => {
@@ -260,12 +207,17 @@ export default function Settings() {
   };
 
 
-  const handleDisconnectDevice = (deviceId) => {
-    persistSettings(
-      { ...settings, devices: settings.devices.filter((device) => device.id !== deviceId) },
-      "Device session removed."
-    );
+  const revokeSessions = async (id) => {
+    try {
+      await axios.delete(`${API_BASE}/api/auth/me/sessions${id ? "/" + id : ""}`);
+      if (!id) return handleLogout();
+      setSettings(previous => ({ ...previous, devices: previous.devices.filter(device => device.id !== id) }));
+      showSuccess("Device signed out.");
+    } catch {
+      showError("Could not sign out. Please try again.");
+    }
   };
+
   const handleExportData = async () => {
     try {
       const { data: addresses } = await axios.get(`${API_BASE}/api/addresses`);
@@ -287,11 +239,6 @@ export default function Settings() {
     applyTheme("dark");
     notifyThemeChange("dark");
     navigate("/login", { state: { resetAuthForm: Date.now() } });
-  };
-
-  const handleLogoutAllDevices = () => {
-    persistSettings({ ...settings, devices: [] }, "Logged out from all saved device sessions.");
-    handleLogout();
   };
 
   const handleDeleteAccount = async () => {
@@ -337,6 +284,13 @@ export default function Settings() {
       </div>
     );
   }
+
+  if (loadStatus === "loading") return <div className="settings-page" role="status">Loading settings...</div>;
+  if (loadStatus === "error") return (
+    <div className="settings-page" role="alert">
+      Could not load settings. <button onClick={() => setReload(value => value + 1)}>Retry</button>
+    </div>
+  );
 
   return (
     <div className={`settings-page ${settings.theme === "light" ? "light-surface" : "dark-surface"}`}>
@@ -407,16 +361,8 @@ export default function Settings() {
             <div className="settings-toggle-row">
               <div>
                 <strong>Two-factor authentication (OTP)</strong>
-                <span>{settings.twoFactorEnabled ? "OTP verification enabled" : "Add an OTP step during login"}</span>
+                <span>Login OTP is unavailable.</span>
               </div>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.twoFactorEnabled}
-                  onChange={() => updateSetting("twoFactorEnabled", !settings.twoFactorEnabled, "Two-factor setting updated.")}
-                />
-                <span className="toggle-slider" />
-              </label>
             </div>
           </section>
 
@@ -438,7 +384,7 @@ export default function Settings() {
                   <label className="toggle-switch">
                     <input
                       type="checkbox"
-                      checked={settings[key]}
+                      disabled={saving} checked={settings[key]}
                       onChange={() => updateSetting(key, !settings[key], `${label} updated.`)}
                     />
                     <span className="toggle-slider" />
@@ -474,7 +420,7 @@ export default function Settings() {
                 <label className="toggle-switch">
                   <input
                     type="checkbox"
-                    checked={settings[key]}
+                    disabled={saving} checked={settings[key]}
                     onChange={() => updateSetting(key, !settings[key], "Privacy setting updated.")}
                   />
                   <span className="toggle-slider" />
@@ -506,7 +452,7 @@ export default function Settings() {
             <div className="settings-select-row">
               <label>
                 Language
-                <select value={settings.language} onChange={(event) => updateSetting("language", event.target.value, "Language updated.")}>
+                <select disabled={saving} value={settings.language} onChange={(event) => updateSetting("language", event.target.value, "Language updated.")}>
                   <option>English</option>
                   <option>Hindi</option>
                   <option>Gujarati</option>
@@ -514,7 +460,7 @@ export default function Settings() {
               </label>
               <label>
                 Region
-                <select value={settings.region} onChange={(event) => updateSetting("region", event.target.value, "Region updated.")}>
+                <select disabled={saving} value={settings.region} onChange={(event) => updateSetting("region", event.target.value, "Region updated.")}>
                   <option>India</option>
                   <option>United States</option>
                   <option>United Kingdom</option>
@@ -534,7 +480,7 @@ export default function Settings() {
               <button
                 className={`theme-card ${settings.theme === "dark" ? "active" : ""}`}
                 onClick={() => updateSetting("theme", "dark", "Dark theme enabled.")}
-                aria-pressed={settings.theme === "dark"}
+                disabled={saving} aria-pressed={settings.theme === "dark"}
               >
                 <div className="theme-card-preview theme-preview-dark">
                   <div className="theme-preview-bar" />
@@ -554,7 +500,7 @@ export default function Settings() {
               <button
                 className={`theme-card ${settings.theme === "light" ? "active" : ""}`}
                 onClick={() => updateSetting("theme", "light", "Light theme enabled.")}
-                aria-pressed={settings.theme === "light"}
+                disabled={saving} aria-pressed={settings.theme === "light"}
               >
                 <div className="theme-card-preview theme-preview-light">
                   <div className="theme-preview-bar" />
@@ -583,25 +529,8 @@ export default function Settings() {
             <div className="settings-toggle-row">
               <div>
                 <strong><FaGoogle /> Google</strong>
-                <span>{settings.connectedAccounts.google ? "Connected" : "Not connected"}</span>
+                <span>Google linking is unavailable.</span>
               </div>
-              <button
-                className="settings-secondary-btn"
-                onClick={() =>
-                  persistSettings(
-                    {
-                      ...settings,
-                      connectedAccounts: {
-                        ...settings.connectedAccounts,
-                        google: !settings.connectedAccounts.google,
-                      },
-                    },
-                    settings.connectedAccounts.google ? "Google disconnected." : "Google connected."
-                  )
-                }
-              >
-                {settings.connectedAccounts.google ? "Disconnect" : "Connect"}
-              </button>
             </div>
           </section>
 
@@ -626,7 +555,7 @@ export default function Settings() {
                 <div className="activity-item" key={activity.id}>
                   <span>{activity.device}</span>
                   <strong>{formatDateTime(activity.time)}</strong>
-                  <small>{activity.location}</small>
+
                 </div>
               ))}
             </div>
@@ -640,13 +569,13 @@ export default function Settings() {
               {settings.devices.map((device) => (
                 <div className="activity-item device-item" key={device.id}>
                   <span>{device.name}</span>
-                  <strong>{device.active ? "Active session" : "Saved device"}</strong>
-                  <small>Last used: {formatDateTime(device.lastUsed)}</small>
-                  <button onClick={() => handleDisconnectDevice(device.id)}>Remove</button>
+                  <strong>{device.current ? "This session" : "Active session"}</strong>
+                  <small>Signed in {formatDateTime(device.signedIn)}</small>
+                  <button onClick={device.current ? handleLogout : () => revokeSessions(device.id)}>Sign out</button>
                 </div>
               ))}
             </div>
-            <button className="settings-secondary-btn full-width" onClick={handleLogoutAllDevices}>
+            <button className="settings-secondary-btn full-width" onClick={() => revokeSessions()}>
               <FaSignOutAlt /> Logout from all devices
             </button>
           </section>

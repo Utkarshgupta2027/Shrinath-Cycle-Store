@@ -1,3 +1,4 @@
+import { setAccountTheme } from "../utils/theme";
 import { refreshAccessToken } from "../api/authRefresh";
 import { endSession } from "../api/axiosInstance";
 import apiFetch from "../api/apiFetch";
@@ -85,6 +86,18 @@ const AppProvider = ({ children }) => {
     }
   }, [user?.id]);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    const controller = new AbortController();
+    apiFetch(`${API_BASE_URL}/api/auth/me/preferences`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (data && !controller.signal.aborted) setAccountTheme(user.id, data.theme);
+      })
+      .catch(() => {}); // Settings exposes a retry if the server is unavailable.
+    return () => controller.abort();
+  }, [user?.id]);
+
   // Initial cart load and user synchronization
   useEffect(() => {
     if (!restoring) fetchCart();
@@ -125,6 +138,7 @@ const AppProvider = ({ children }) => {
   };
 
   const logout = useCallback(async () => {
+    setAccountTheme(null);
     clearStoredAuth();
     setUser(null);
     setCart([]);

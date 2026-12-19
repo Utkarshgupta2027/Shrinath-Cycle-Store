@@ -23,6 +23,15 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
+    @lombok.EqualsAndHashCode.Exclude
+    @ElementCollection
+    @CollectionTable(name = "account_preferences", joinColumns = @JoinColumn(name = "user_id"))
+    @MapKeyColumn(name = "preference_name")
+    @Column(name = "preference_value")
+    private java.util.Map<String, String> preferences = new java.util.HashMap<>();
+
     private boolean verified = false;
 
     /** Transient — carries the email verification OTP during registration only. Never stored in DB. */

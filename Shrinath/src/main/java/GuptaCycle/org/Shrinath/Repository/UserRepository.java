@@ -6,6 +6,9 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "preferences")
+    Optional<User> findWithPreferencesById(Long id);
+
     Optional<User> findByPhoneNumber(String phoneNumber);
 
     Optional<User> findByEmail(String email);

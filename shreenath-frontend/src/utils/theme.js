@@ -1,12 +1,21 @@
-import { getStoredUser, readStoredJson } from "./auth";
+import { getStoredUser } from "./auth";
 
 export const THEME_EVENT = "app-theme-change";
 export const DEFAULT_THEME = "dark";
 
-export const getSettingsKey = (userId) => `settingsCenter:${userId}`;
 
 export function normalizeTheme(theme) {
   return theme === "light" ? "light" : "dark";
+}
+
+let accountId = null;
+let accountTheme = DEFAULT_THEME;
+
+export function setAccountTheme(id, theme) {
+  accountId = id;
+  accountTheme = normalizeTheme(theme);
+  applyTheme(accountTheme);
+  notifyThemeChange(accountTheme);
 }
 
 export function getStoredTheme(user = getStoredUser()) {
@@ -14,8 +23,7 @@ export function getStoredTheme(user = getStoredUser()) {
     return DEFAULT_THEME;
   }
 
-  const settings = readStoredJson(getSettingsKey(user.id), {});
-  return normalizeTheme(settings?.theme);
+  return accountId === user.id ? accountTheme : DEFAULT_THEME;
 }
 
 export function applyTheme(theme) {

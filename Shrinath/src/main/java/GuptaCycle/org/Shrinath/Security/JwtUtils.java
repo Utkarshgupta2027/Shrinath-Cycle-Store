@@ -42,15 +42,15 @@ public class JwtUtils {
     /**
      * Generate a short-lived access token (15 min by default).
      */
-    public String generateToken(String phoneOrUsername) {
-        return buildToken(phoneOrUsername, jwtExpirationMs, TYPE_ACCESS);
+    public String generateToken(String phoneOrUsername, String sessionId) {
+        return buildToken(phoneOrUsername, jwtExpirationMs, TYPE_ACCESS, sessionId);
     }
 
     /**
      * Generate a long-lived refresh token (7 d by default).
      */
     public String generateRefreshToken(String phoneOrUsername) {
-        return buildToken(phoneOrUsername, jwtRefreshExpirationMs, TYPE_REFRESH);
+        return buildToken(phoneOrUsername, jwtRefreshExpirationMs, TYPE_REFRESH, java.util.UUID.randomUUID().toString());
     }
 
     // ─── Token Validation ─────────────────────────────────────────────────────
@@ -102,10 +102,15 @@ public class JwtUtils {
 
     // ─── Private helpers ──────────────────────────────────────────────────────
 
-    private String buildToken(String subject, long expirationMs, String tokenType) {
+    public String sessionId(String token) {
+        return parseClaims(token).get("sid", String.class);
+    }
+
+    private String buildToken(String subject, long expirationMs, String tokenType, String sessionId) {
         return Jwts.builder()
                 .setSubject(subject)
                 .claim(CLAIM_TYPE, tokenType)
+                .claim("sid", sessionId)
                 .setIssuedAt(new Date())
                 .setId(java.util.UUID.randomUUID().toString())
                 .setExpiration(new Date(System.currentTimeMillis() + expirationMs))

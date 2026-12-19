@@ -4,7 +4,6 @@ import GuptaCycle.org.Shrinath.Model.Product;
 import GuptaCycle.org.Shrinath.Model.User;
 import GuptaCycle.org.Shrinath.Repository.ProductRepo;
 import GuptaCycle.org.Shrinath.Repository.UserRepository;
-import GuptaCycle.org.Shrinath.Security.JwtUtils;
 import GuptaCycle.org.Shrinath.Service.EmailService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class StorefrontIntegrationTest {
     @Autowired MockMvc mvc;
-    @Autowired JwtUtils jwt;
+    @MockitoBean GuptaCycle.org.Shrinath.Service.SmsService sms;
+    @MockitoBean GuptaCycle.org.Shrinath.Service.WhatsAppService whatsapp;
     @Autowired ObjectMapper mapper;
     @Autowired UserRepository users;
     @Autowired ProductRepo products;
@@ -40,7 +40,7 @@ class StorefrontIntegrationTest {
     Integer pid;
 
     @BeforeEach
-    void prepare() {
+    void prepare() throws Exception {
         User user = new User();
         user.setName("Test");
         user.setPhoneNumber("9000012345");
@@ -48,7 +48,7 @@ class StorefrontIntegrationTest {
         user.setPassword(new BCryptPasswordEncoder().encode("old-password"));
         user.setVerified(true);
         uid = users.save(user).getId().toString();
-        auth = "Bearer " + jwt.generateToken(user.getPhoneNumber());
+        auth = login("Test browser");
         Product bike = new Product();
         bike.setName("City Rider");
         bike.setBrand("Hero");
@@ -57,6 +57,41 @@ class StorefrontIntegrationTest {
         bike.setAvailable(true);
         bike.setQuantity(15);
         pid = products.save(bike).getId();
+    }
+
+    private String login(String browser) throws Exception {
+        var result = mvc.perform(post("/api/auth/signin").header("User-Agent", browser)
+                .accept("application/json").contentType("application/json")
+                .content(mapper.writeValueAsBytes(Map.of("phoneNumber","9000012345","password","old-password"))))
+                .andExpect(status().isOk()).andReturn();
+        return "Bearer " + mapper.readTree(result.getResponse().getContentAsByteArray()).get("token").asText();
+    }
+
+    @Test
+    void settingsAndSessionsAreServerManaged() throws Exception {
+        String path = "/api/auth/me/settings";
+        String other = login("Other browser");
+        mvc.perform(get("/api/auth/me/preferences")).andExpect(status().isUnauthorized());
+        mvc.perform(json(patch(path), Map.of("theme","light","smsNotifications",false))).andExpect(status().isOk());
+        mvc.perform(json(patch(path), Map.of("devices",List.of()))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/auth/me/preferences").header("Authorization",other).accept("application/json"))
+                .andExpect(jsonPath("$.theme").value("light"));
+        var result = mvc.perform(get(path).header("Authorization",other).accept("application/json"))
+                .andExpect(jsonPath("$.preferences.theme").value("light"))
+                .andExpect(jsonPath("$.preferences.smsNotifications").value(false))
+                .andExpect(jsonPath("$.devices.length()").value(2)).andReturn();
+        var devices = mapper.readTree(result.getResponse().getContentAsByteArray()).get("devices");
+        for (var device : devices) {
+            if (device.get("current").asBoolean()) {
+                mvc.perform(delete("/api/auth/me/sessions/" + device.get("id").asText()).header("Authorization",auth))
+                        .andExpect(status().isNoContent());
+            }
+        }
+        mvc.perform(get(path).header("Authorization",other)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization",auth).accept("application/json"))
+                .andExpect(jsonPath("$.loginHistory.length()").value(2)).andExpect(jsonPath("$.devices.length()").value(1));
+        mvc.perform(delete("/api/auth/me/sessions").header("Authorization",auth)).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization",auth)).andExpect(status().isUnauthorized());
     }
 
     private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder req, Object body) throws Exception {
@@ -120,6 +155,16 @@ class StorefrontIntegrationTest {
         mvc.perform(post("/api/orders").contentType("application/json")
                 .content(mapper.writeValueAsBytes(order("cod"))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void orderNotificationsRespectPreferences() throws Exception {
+        mvc.perform(json(patch("/api/auth/me/settings"), Map.of("emailNotifications",false,"smsNotifications",false)))
+                .andExpect(status().isOk());
+        mvc.perform(json(post("/api/orders"), order("cod"))).andExpect(status().isCreated());
+        org.mockito.Mockito.verify(email, org.mockito.Mockito.never()).sendOrderConfirmationEmail(
+                org.mockito.Mockito.any(), org.mockito.Mockito.any());
+        org.mockito.Mockito.verifyNoInteractions(sms);
     }
 
     @Test
