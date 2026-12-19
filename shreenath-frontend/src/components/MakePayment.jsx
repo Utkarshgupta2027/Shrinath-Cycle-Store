@@ -34,7 +34,7 @@ export default function MakePayment() {
     );
   }
 
-  const demo = payment?.gatewayOrderId.startsWith("order_demo_");
+  const demo = payment?.gatewayOrderId?.startsWith("order_demo_");
   const summary = payment?.order || order;
   const items = payment?.order?.items || cartItems;
   const total = payment?.amount ?? order.totalAmount;
@@ -106,11 +106,11 @@ export default function MakePayment() {
             <div className="payment-card">
               <h2>Order summary</h2>
               {items.map(item => (
-                <p key={item.productId || item.id}>{item.name} ? {item.quantity} ? {money(item.price * item.quantity)}</p>
+                <p key={item.productId || item.id}>{item.name} × {item.quantity} — {money(item.price * item.quantity)}</p>
               ))}
-              {summary.couponCode && <p>Coupon applied ? {summary.couponCode}</p>}
-              {summary.discountAmount > 0 && <p>Discount ? ?{money(summary.discountAmount)}</p>}
-              <p>Delivery ? {money(summary.deliveryCharges || 0)}</p>
+              {summary.couponCode && <p>Coupon applied — {summary.couponCode}</p>}
+              {summary.discountAmount > 0 && <p>Discount — -{money(summary.discountAmount)}</p>}
+              <p>Delivery — {money(summary.deliveryCharges || 0)}</p>
             </div>
             <div className="payment-card">
               <h2>Delivery details</h2>
