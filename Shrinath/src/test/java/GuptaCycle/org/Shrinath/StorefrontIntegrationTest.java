@@ -133,6 +133,35 @@ class StorefrontIntegrationTest {
                 .content(mapper.writeValueAsBytes(body));
     }
 
+    @Test
+    void visitorDashboardRequiresAdminAndReturnsDashboardFields(
+            @org.springframework.beans.factory.annotation.Value("${app.admin.phone-number}") String phone,
+            @Autowired GuptaCycle.org.Shrinath.Security.JwtUtils jwt,
+            @Autowired GuptaCycle.org.Shrinath.Security.RefreshTokenStore sessions) throws Exception {
+        String path = "/api/analytics/visitor-dashboard";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", auth)).andExpect(status().isForbidden());
+
+        User admin = new User();
+        admin.setPhoneNumber(phone);
+        admin.setEmail("dashboard@example.test");
+        admin.setPassword("unused");
+        admin.setVerified(true);
+        String refresh = jwt.generateRefreshToken(phone);
+        sessions.save(users.save(admin).getId(), refresh, "Dashboard", 60000);
+        String token = jwt.generateToken(phone, jwt.sessionId(refresh));
+        mvc.perform(get(path).header("Authorization", "Bearer " + token).accept("application/json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalUniqueVisitors").isNumber())
+                .andExpect(jsonPath("$.totalSessions").isNumber())
+                .andExpect(jsonPath("$.guestVisitors").isNumber())
+                .andExpect(jsonPath("$.buyerSessions").isNumber())
+                .andExpect(jsonPath("$.conversionRate").isString())
+                .andExpect(jsonPath("$.totalRegisteredUsers").isNumber())
+                .andExpect(jsonPath("$.topSearchTerms").isArray())
+                .andExpect(jsonPath("$.topOrderedProducts").isArray());
+    }
+
     private Map<String,Object> order(String method) {
         return Map.of("address", "Market Road, Test City, 123456", "paymentMethod", method,
                 "items", List.of(Map.of("productId", pid, "quantity", 1)), "totalAmount", 1);
