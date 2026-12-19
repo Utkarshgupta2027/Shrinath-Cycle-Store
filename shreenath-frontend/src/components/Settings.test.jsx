@@ -5,6 +5,7 @@ import api from "../api/axiosInstance";
 import Settings from "./Settings";
 
 jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn() }), { virtual: true });
+jest.mock("../api/settings", () => ({}));
 jest.mock("../api/axiosInstance", () => ({ get: jest.fn(), patch: jest.fn(), delete: jest.fn() }));
 
 test("settings use server activity and only show confirmed preference changes", async () => {
@@ -16,7 +17,7 @@ test("settings use server activity and only show confirmed preference changes", 
   } });
   render(<AppContext.Provider value={{ user: { id: 7, name: "Test" } }}><Settings /></AppContext.Provider>);
   expect(await screen.findByText("Login browser")).toBeTruthy();
-  const language = screen.getByLabelText("Language");
+  const language = screen.getByRole("combobox", { name: "Language" });
   expect(language.value).toBe("Hindi");
   api.patch.mockRejectedValueOnce(new Error("offline"));
   fireEvent.change(language, { target: { value: "English" } });

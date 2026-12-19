@@ -27,6 +27,9 @@ public class AuthController {
     private AuthService authService;
 
     @Autowired
+    private GuptaCycle.org.Shrinath.Service.LoginCodes codes;
+
+    @Autowired
     private JwtUtils jwtUtils;
 
     @Autowired
@@ -102,6 +105,15 @@ public class AuthController {
                     .body(Map.of("message", "Invalid phone number/email or password."));
         }
 
+        if (Boolean.TRUE.equals(user.getLoginOtp())) {
+            String code = loginRequest.get("code");
+            if (isBlank(code)) {
+                codes.send(user, "sign in");
+                return ResponseEntity.accepted().body(Map.of("otpRequired", true));
+            }
+            if (!codes.verify(user, "sign in", code))
+                return ResponseEntity.status(401).body(Map.of("message", "Invalid or expired code."));
+        }
         String refreshToken = jwtUtils.generateRefreshToken(user.getPhoneNumber());
         String role         = authService.getRoleForPhoneNumber(user.getPhoneNumber());
 

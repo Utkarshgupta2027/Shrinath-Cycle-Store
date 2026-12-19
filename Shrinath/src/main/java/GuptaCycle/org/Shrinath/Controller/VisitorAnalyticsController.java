@@ -37,6 +37,20 @@ public class VisitorAnalyticsController {
     @Autowired
     private AuthService authService;
 
+    @Autowired
+    private GuptaCycle.org.Shrinath.Repository.UserRepository users;
+
+    private boolean allowTracking(java.security.Principal principal, java.util.function.Consumer<Long> setUser) {
+        if (principal == null) {
+            setUser.accept(null);
+            return true;
+        }
+        var user = users.findWithPreferencesById(authService.getUserIdForPhoneNumber(principal.getName())).orElseThrow();
+        if ("false".equals(user.getPreferences().get("personalizedOffers"))) return false;
+        setUser.accept("false".equals(user.getPreferences().get("profileVisible")) ? null : user.getId());
+        return true;
+    }
+
     /**
      * Frontend calls this on every page load and order placement.
      * No authentication needed — guests are tracked too.
@@ -45,6 +59,7 @@ public class VisitorAnalyticsController {
     public ResponseEntity<?> recordEvent(@RequestBody AnalyticsEventDTO dto,
                                          HttpServletRequest request) {
         try {
+            if (!allowTracking(request.getUserPrincipal(), dto::setUserId)) return ResponseEntity.ok().build();
             String ip = extractIp(request);
             visitorAnalyticsService.recordEvent(dto, ip);
             return ResponseEntity.ok().build();
@@ -59,9 +74,9 @@ public class VisitorAnalyticsController {
      * resultCount = 0 means failed search.
      */
     @PostMapping("/search")
-    public ResponseEntity<?> recordSearch(@RequestBody SearchLogDTO dto) {
+    public ResponseEntity<?> recordSearch(@RequestBody SearchLogDTO dto, java.security.Principal principal) {
         try {
-            visitorAnalyticsService.recordSearch(dto);
+            if (allowTracking(principal, dto::setUserId)) visitorAnalyticsService.recordSearch(dto);
             return ResponseEntity.ok().build();
         } catch (Exception e) {
             log.error("[Analytics] Failed to save search log. query='{}' resultCount={} error={}",

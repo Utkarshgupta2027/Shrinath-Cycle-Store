@@ -1,3 +1,4 @@
+import { usePreferences } from "./utils/language";
 import React, { lazy, Suspense, useEffect, useContext } from "react";
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
 
@@ -6,7 +7,7 @@ import { PwaInstallProvider } from "./Context/PwaInstallContext";
 import AppContext from "./Context/Context";
 import { THEME_EVENT, syncThemeFromStorage } from "./utils/theme";
 import { trackPageView } from "./utils/analytics";
-import { gaTrackPageView } from "./utils/googleAnalytics";
+import { initGA, gaTrackPageView } from "./utils/googleAnalytics";
 import { isAdminUser } from "./utils/auth";
 
 import Navbar from "./components/Navbar";
@@ -73,6 +74,7 @@ function AdminRoute({ children }) {
 }
 
 function AppLayout() {
+  const { personalizedOffers } = usePreferences();
   const location = useLocation();
   // Read user from React context (authoritative live state) so analytics
   // always sends the correct userId — even immediately after login.
@@ -87,9 +89,10 @@ function AppLayout() {
     // Pass userId explicitly so the analytics call uses the live React state,
     // not a potentially stale localStorage read.
     trackPageView(location.pathname, user?.id ?? null);
+    if (personalizedOffers !== false) initGA();
     // GA4 page view
     gaTrackPageView(location.pathname);
-  }, [location.pathname, user?.id]);
+  }, [location.pathname, user?.id, personalizedOffers]);
 
   useEffect(() => {
     const syncTheme = () => {

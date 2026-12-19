@@ -1,3 +1,4 @@
+import { canPersonalize } from "./preferences";
 import apiFetch from "../api/apiFetch";
 /**
  * analytics.js — Lightweight visitor tracking utility
@@ -70,6 +71,7 @@ export function getSessionId() {
  *   is not directly available).
  */
 export async function trackPageView(path, explicitUserId) {
+  if (!canPersonalize()) return;
   // Prefer the explicitly passed userId (from React context — always up-to-date).
   // Fall back to localStorage only when not provided.
   const userId = (explicitUserId !== undefined)
@@ -98,6 +100,7 @@ export async function trackPageView(path, explicitUserId) {
  * Call this right after a successful order API response.
  */
 export async function trackOrderPlaced() {
+  if (!canPersonalize()) return;
   const user = getStoredUser();
   try {
     await apiFetch(`${ANALYTICS_URL}/event`, {
@@ -124,6 +127,7 @@ export async function trackOrderPlaced() {
  * @param {number} resultCount  - number of products returned
  */
 export async function trackSearch(query, resultCount) {
+  if (!canPersonalize()) return;
   if (!query || query.trim().length < 2) return; // ignore single chars
   const user = getStoredUser();
   try {

@@ -18,5 +18,9 @@ public interface LoginSessionRepository extends JpaRepository<LoginSession, Stri
     @Query("update LoginSession s set s.revoked=true where s.userId=:userId and (:id is null or s.id=:id)")
     int revoke(Long userId, String id);
 
+    @Modifying
+    @Query("update LoginSession s set s.pushEndpoint=null where s.pushEndpoint=:endpoint")
+    void detach(String endpoint);
+
     void deleteByUserId(Long userId);
 }

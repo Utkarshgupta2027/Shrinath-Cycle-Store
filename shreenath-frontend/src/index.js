@@ -5,7 +5,6 @@ import './styles/global/index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { syncThemeFromStorage } from './utils/theme';
-import { initGA } from './utils/googleAnalytics';
 import { startKeepAlive } from './utils/keepAlive';
 import { preCacheData } from './utils/preCacheData';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
@@ -18,9 +17,6 @@ localStorage.removeItem("refreshToken");
 // so there's no flash of wrong theme on page load / refresh.
 syncThemeFromStorage();
 
-// Initialize Google Analytics 4 before React renders.
-// Reads REACT_APP_GA_MEASUREMENT_ID from .env
-initGA();
 
 // Keep the Render backend alive by pinging it every 10 minutes.
 // This prevents the free-tier server from spinning down due to inactivity.

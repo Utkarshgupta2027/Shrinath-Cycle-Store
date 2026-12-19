@@ -1,3 +1,6 @@
+import { translate } from "../utils/language";
+import { subscribePush, googleCode } from "../api/settings";
+import { applyPreferences } from "../utils/preferences";
 import AppContext from "../Context/Context";
 import React, { useEffect, useState } from "react";
 import { API_BASE_URL } from "../config";
@@ -49,7 +52,7 @@ const getErrorMessage = (error, fallbackMessage) => {
 const defaultSettings = {
   emailNotifications: true,
   smsNotifications: true,
-  pushNotifications: true,
+  pushNotifications: false,
   profileVisible: true,
   orderHistoryVisible: false,
   personalizedOffers: true,
@@ -86,6 +89,7 @@ export default function Settings() {
   });
   const [loadStatus, setLoadStatus] = useState("loading");
   const [reload, setReload] = useState(0);
+  const [otp, setOtp] = useState(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -95,7 +99,12 @@ export default function Settings() {
     axios.get(`${API_BASE}/api/auth/me/settings`, { signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
-        setSettings({ ...defaultSettings, ...data.preferences, devices: data.devices, loginHistory: data.loginHistory });
+        setSettings({ ...defaultSettings, ...data.preferences, devices: data.devices, loginHistory: data.loginHistory,
+          twoFactorEnabled: data.twoFactorEnabled, googleClientId: data.googleClientId,
+          googleLinked: data.googleLinked, pushKey: data.pushKey,
+          pushNotifications: Boolean(data.pushSubscribed && data.preferences.pushNotifications),
+        });
+        applyPreferences(data.preferences);
         setAccountTheme(user.id, data.preferences.theme);
         setLoadStatus("ready");
       })
@@ -113,16 +122,51 @@ export default function Settings() {
     });
   }, [user]);
 
+  const changeOtp = async () => {
+    setSaving(true);
+    try {
+      const { data } = await axios.post("/api/auth/me/login-otp", otp === null ? {} : { code: otp });
+      if (data.sent) {
+        setOtp("");
+        showSuccess("Check your email for the verification code.");
+      } else {
+        setOtp(null);
+        setSettings(prev => ({ ...prev, twoFactorEnabled: data.twoFactorEnabled }));
+        showSuccess("Login verification updated.");
+      }
+    } catch {
+      showError("Could not verify. Check the code or request a new email in a minute.");
+    } finally { setSaving(false); }
+  };
+
+  const changeGoogle = async () => {
+    setSaving(true);
+    try {
+      if (settings.googleLinked) await axios.delete("/api/auth/me/google");
+      else await axios.post("/api/auth/me/google", { code: await googleCode(settings.googleClientId) });
+      setSettings(prev => ({ ...prev, googleLinked: !prev.googleLinked }));
+    } catch {
+      showError("Google linking failed. Choose the verified email used on your store account.");
+    } finally { setSaving(false); }
+  };
+
   const updateSetting = async (key, value, message) => {
     if (saving) return;
     setSaving(true);
     try {
+      if (key === "pushNotifications") {
+        await subscribePush(settings.pushKey, value);
+        setSettings(previous => ({ ...previous, pushNotifications: value }));
+        showSuccess(message);
+        return;
+      }
       const { data } = await axios.patch(`${API_BASE}/api/auth/me/settings`, { [key]: value });
-      setSettings(previous => ({ ...previous, ...data }));
+      setSettings(previous => ({ ...previous, ...data, pushNotifications: previous.pushNotifications }));
+      applyPreferences(data);
       setAccountTheme(user.id, data.theme);
       showSuccess(message);
-    } catch {
-      showError("Could not save your preference. Please try again.");
+    } catch (error) {
+      showError(key === "pushNotifications" ? error.message : "Could not save your preference. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -288,7 +332,7 @@ export default function Settings() {
   if (loadStatus === "loading") return <div className="settings-page" role="status">Loading settings...</div>;
   if (loadStatus === "error") return (
     <div className="settings-page" role="alert">
-      Could not load settings. <button onClick={() => setReload(value => value + 1)}>Retry</button>
+      Could not load settings. <button onClick={() => setReload(value => value + 1)}>{translate("Retry")}</button>
     </div>
   );
 
@@ -297,8 +341,8 @@ export default function Settings() {
       <div className="settings-container">
         <header className="settings-header">
           <div>
-            <span className="settings-eyebrow">Account settings</span>
-            <h1>Settings</h1>
+            <span className="settings-eyebrow">{translate("Account settings")}</span>
+            <h1>{translate("Settings")}</h1>
             <p>Manage profile, security, privacy, devices, payments, and preferences.</p>
           </div>
           <div className="settings-header-user">
@@ -315,23 +359,23 @@ export default function Settings() {
 
         <section className="settings-section settings-wide">
           <div className="settings-section-title">
-            <FaUser /> Profile Settings
+            <FaUser /> {translate("Profile Settings")}
           </div>
           <form className="settings-form settings-inline-form" onSubmit={handleProfileSubmit}>
             <label className="settings-field">
-              <span>Name</span>
+              <span>{translate("Name")}</span>
               <input value={profileForm.name} onChange={(event) => setProfileForm((current) => ({ ...current, name: event.target.value }))} />
             </label>
             <label className="settings-field">
-              <span>Email</span>
+              <span>{translate("Email")}</span>
               <input type="email" value={profileForm.email} onChange={(event) => setProfileForm((current) => ({ ...current, email: event.target.value }))} />
             </label>
             <label className="settings-field">
-              <span>Phone</span>
+              <span>{translate("Phone")}</span>
               <input value={profileForm.phoneNumber} onChange={(event) => setProfileForm((current) => ({ ...current, phoneNumber: event.target.value }))} />
             </label>
             <button type="submit" className="settings-primary-btn" disabled={savingProfile}>
-              <FaEdit /> {savingProfile ? "Saving..." : "Save Profile"}
+              <FaEdit /> {savingProfile ? "Saving..." : translate("Save Profile")}
             </button>
           </form>
         </section>
@@ -339,36 +383,42 @@ export default function Settings() {
         <div className="settings-grid">
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaShieldAlt /> Password & Security
+              <FaShieldAlt /> {translate("Password & Security")}
             </div>
             <form className="settings-form" onSubmit={handlePasswordSubmit}>
               <label className="settings-field">
-                <span>Current Password</span>
+                <span>{translate("Current Password")}</span>
                 <input type="password" value={passwordForm.currentPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, currentPassword: event.target.value }))} />
               </label>
               <label className="settings-field">
-                <span>New Password</span>
+                <span>{translate("New Password")}</span>
                 <input type="password" value={passwordForm.newPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))} />
               </label>
               <label className="settings-field">
-                <span>Confirm Password</span>
+                <span>{translate("Confirm Password")}</span>
                 <input type="password" value={passwordForm.confirmPassword} onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))} />
               </label>
               <button type="submit" className="settings-primary-btn" disabled={savingPassword}>
-                <FaKey /> {savingPassword ? "Updating..." : "Change Password"}
+                <FaKey /> {savingPassword ? "Updating..." : translate("Change Password")}
               </button>
             </form>
             <div className="settings-toggle-row">
               <div>
-                <strong>Two-factor authentication (OTP)</strong>
-                <span>Login OTP is unavailable.</span>
+                <strong>{translate("Two-factor authentication (OTP)")}</strong>
+                <span>{settings.twoFactorEnabled ? "Email verification enabled" : "Email verification off"}</span>
+                {otp !== null && <input aria-label="Email code" value={otp} inputMode="numeric" maxLength={6}
+                  onChange={event => setOtp(event.target.value)} />}
+                <button className="settings-secondary-btn" disabled={saving || (otp !== null && !/^\d{6}$/.test(otp))} onClick={changeOtp}>
+                  {otp !== null ? translate("Verify code") : settings.twoFactorEnabled ? translate("Disable OTP") : translate("Enable OTP")}
+                </button>
+                {otp !== null && <button onClick={() => setOtp(null)}>{translate("Cancel")}</button>}
               </div>
             </div>
           </section>
 
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaBell /> Notification Settings
+              <FaBell /> {translate("Notification Settings")}
             </div>
             <div className="settings-items">
               {[
@@ -379,12 +429,12 @@ export default function Settings() {
                 <div className="settings-toggle-row" key={key}>
                   <div>
                     <strong><Icon /> {label}</strong>
-                    <span>Receive important account and order updates</span>
+                    <span>{key === "pushNotifications" ? "Order alerts on this browser" : "Receive important account and order updates"}</span>
                   </div>
                   <label className="toggle-switch">
                     <input
                       type="checkbox"
-                      disabled={saving} checked={settings[key]}
+                      aria-label={label} disabled={saving} checked={settings[key]}
                       onChange={() => updateSetting(key, !settings[key], `${label} updated.`)}
                     />
                     <span className="toggle-slider" />
@@ -397,19 +447,19 @@ export default function Settings() {
 
         <section className="settings-section settings-wide">
           <div className="settings-section-title">
-            <FaMapMarkerAlt /> Address Settings
+            <FaMapMarkerAlt /> {translate("Address Settings")}
           </div>
-          <button className="settings-primary-btn" onClick={() => navigate("/addresses")}>Manage saved addresses</button>
+          <button className="settings-primary-btn" onClick={() => navigate("/addresses")}>{translate("Manage saved addresses")}</button>
         </section>
 
         <div className="settings-grid">
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaUserSecret /> Privacy Settings
+              <FaUserSecret /> {translate("Privacy Settings")}
             </div>
             {[
               ["profileVisible", "Manage data visibility", "Allow profile details in customer support tools"],
-              ["orderHistoryVisible", "Account privacy options", "Allow order history visibility during support"],
+              ["orderHistoryVisible", "Account privacy options", "Share completed orders with support. Active orders remain visible for fulfilment."],
               ["personalizedOffers", "Personalized recommendations", "Use saved activity for product suggestions"],
             ].map(([key, label, desc]) => (
               <div className="settings-toggle-row" key={key}>
@@ -420,7 +470,7 @@ export default function Settings() {
                 <label className="toggle-switch">
                   <input
                     type="checkbox"
-                    disabled={saving} checked={settings[key]}
+                    aria-label={label} disabled={saving} checked={settings[key]}
                     onChange={() => updateSetting(key, !settings[key], "Privacy setting updated.")}
                   />
                   <span className="toggle-slider" />
@@ -431,7 +481,7 @@ export default function Settings() {
 
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaCreditCard /> Payment Settings
+              <FaCreditCard /> {translate("Payment Settings")}
             </div>
             <div className="settings-card-list">
               {settings.paymentMethods.map((method) => (
@@ -447,19 +497,19 @@ export default function Settings() {
         <div className="settings-grid">
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaLanguage /> Language & Region
+              <FaLanguage /> {translate("Language & Region")}
             </div>
             <div className="settings-select-row">
               <label>
-                Language
-                <select disabled={saving} value={settings.language} onChange={(event) => updateSetting("language", event.target.value, "Language updated.")}>
+                {translate("Language")}
+                <select aria-label="Language" disabled={saving} value={settings.language} onChange={(event) => updateSetting("language", event.target.value, "Language updated.")}>
                   <option>English</option>
                   <option>Hindi</option>
                   <option>Gujarati</option>
                 </select>
               </label>
               <label>
-                Region
+                {translate("Region")}
                 <select disabled={saving} value={settings.region} onChange={(event) => updateSetting("region", event.target.value, "Region updated.")}>
                   <option>India</option>
                   <option>United States</option>
@@ -471,7 +521,7 @@ export default function Settings() {
 
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaDesktop /> Theme Settings
+              <FaDesktop /> {translate("Theme Settings")}
             </div>
             <p className="settings-section-copy">
               Choose how ShreeNath Cycle Store looks for you. Changes apply instantly across the entire app.
@@ -491,8 +541,8 @@ export default function Settings() {
                 </div>
                 <div className="theme-card-label">
                   <FaMoon />
-                  <span>Dark</span>
-                  {settings.theme === "dark" && <span className="theme-active-chip">Active</span>}
+                  <span>{translate("Dark")}</span>
+                  {settings.theme === "dark" && <span className="theme-active-chip">{translate("Active")}</span>}
                 </div>
                 <p className="theme-card-desc">Easy on the eyes, great for night use</p>
               </button>
@@ -511,8 +561,8 @@ export default function Settings() {
                 </div>
                 <div className="theme-card-label">
                   <FaSun />
-                  <span>Light</span>
-                  {settings.theme === "light" && <span className="theme-active-chip">Active</span>}
+                  <span>{translate("Light")}</span>
+                  {settings.theme === "light" && <span className="theme-active-chip">{translate("Active")}</span>}
                 </div>
                 <p className="theme-card-desc">Clean and bright for daytime browsing</p>
               </button>
@@ -524,23 +574,27 @@ export default function Settings() {
         <div className="settings-grid">
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaGoogle /> Connected Accounts
+              <FaGoogle /> {translate("Connected Accounts")}
             </div>
             <div className="settings-toggle-row">
               <div>
                 <strong><FaGoogle /> Google</strong>
-                <span>Google linking is unavailable.</span>
+                {settings.googleClientId || settings.googleLinked ? (
+                  <button className="settings-secondary-btn" disabled={saving} onClick={changeGoogle}>
+                    {settings.googleLinked ? "Unlink Google" : "Link Google"}
+                  </button>
+                ) : <span>Google linking needs server configuration.</span>}
               </div>
             </div>
           </section>
 
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaCloudDownloadAlt /> Data Download
+              <FaCloudDownloadAlt /> {translate("Data Download")}
             </div>
             <p className="settings-section-copy">Export your profile, preferences, addresses, activity, and device settings as JSON.</p>
             <button className="settings-primary-btn full-width" onClick={handleExportData}>
-              <FaCloudDownloadAlt /> Download User Data
+              <FaCloudDownloadAlt /> {translate("Download User Data")}
             </button>
           </section>
         </div>
@@ -548,7 +602,7 @@ export default function Settings() {
         <div className="settings-grid">
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaHistory /> Activity / Login History
+              <FaHistory /> {translate("Activity / Login History")}
             </div>
             <div className="activity-list">
               {settings.loginHistory.map((activity) => (
@@ -563,7 +617,7 @@ export default function Settings() {
 
           <section className="settings-section">
             <div className="settings-section-title">
-              <FaDesktop /> Device Management
+              <FaDesktop /> {translate("Device Management")}
             </div>
             <div className="activity-list">
               {settings.devices.map((device) => (
@@ -571,19 +625,19 @@ export default function Settings() {
                   <span>{device.name}</span>
                   <strong>{device.current ? "This session" : "Active session"}</strong>
                   <small>Signed in {formatDateTime(device.signedIn)}</small>
-                  <button onClick={device.current ? handleLogout : () => revokeSessions(device.id)}>Sign out</button>
+                  <button onClick={device.current ? handleLogout : () => revokeSessions(device.id)}>{translate("Sign out")}</button>
                 </div>
               ))}
             </div>
             <button className="settings-secondary-btn full-width" onClick={() => revokeSessions()}>
-              <FaSignOutAlt /> Logout from all devices
+              <FaSignOutAlt /> {translate("Logout from all devices")}
             </button>
           </section>
         </div>
 
         <section className="settings-section danger-section">
           <div className="settings-section-title danger-title">
-            <FaTrash /> Account Removal
+            <FaTrash /> {translate("Account Removal")}
           </div>
           <div className="danger-actions">
             <div>
@@ -591,7 +645,7 @@ export default function Settings() {
               <p>Permanently remove your account, wishlist, cart, and saved data.</p>
             </div>
             <button className="modal-delete" onClick={() => setShowDeleteConfirm(true)}>
-              <FaTrash /> Delete Account
+              <FaTrash /> {translate("Delete Account")}
             </button>
           </div>
         </section>
@@ -602,7 +656,7 @@ export default function Settings() {
               <h3>Delete Account?</h3>
               <p>This action is permanent and cannot be undone. Your account, wishlist, and cart data will be removed.</p>
               <div className="modal-actions">
-                <button className="modal-cancel" onClick={() => setShowDeleteConfirm(false)}>Cancel</button>
+                <button className="modal-cancel" onClick={() => setShowDeleteConfirm(false)}>{translate("Cancel")}</button>
                 <button className="modal-delete" onClick={handleDeleteAccount} disabled={deletingAccount}>
                   {deletingAccount ? "Deleting..." : "Yes, Delete"}
                 </button>

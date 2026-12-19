@@ -1,3 +1,4 @@
+import { applyPreferences, legacyPreferences, removeImportedPreferences } from "../utils/preferences";
 import { setAccountTheme } from "../utils/theme";
 import { refreshAccessToken } from "../api/authRefresh";
 import { endSession } from "../api/axiosInstance";
@@ -9,6 +10,8 @@ import { getStoredUser, setStoredUser, clearStoredAuth, setAccessToken, normaliz
 
 const AppProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [loadedFor, setLoadedFor] = useState(null);
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const [restoring, setRestoring] = useState(() => Boolean(getStoredUser()));
 
   // ── Sync guest cart init (avoids empty-cart flash on page load) ──────────────
@@ -89,13 +92,28 @@ const AppProvider = ({ children }) => {
   useEffect(() => {
     if (!user?.id) return;
     const controller = new AbortController();
-    apiFetch(`${API_BASE_URL}/api/auth/me/preferences`, { signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
+    const legacy = legacyPreferences(user.id);
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    let cancelled = false;
+    const migrate = Object.keys(legacy).length > 0;
+    apiFetch(`${API_BASE_URL}/api/auth/me/preferences${migrate ? "/import" : ""}`, {
+      signal: controller.signal,
+      ...(migrate ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(legacy) } : {}),
+    })
+      .then(response => { if (!response.ok) throw new Error("Preferences unavailable"); return response.json(); })
       .then(data => {
-        if (data && !controller.signal.aborted) setAccountTheme(user.id, data.theme);
+        if (data && !controller.signal.aborted) {
+          setAccountTheme(user.id, data.theme);
+          applyPreferences(data);
+          if (migrate) removeImportedPreferences(user.id, legacy);
+        }
       })
-      .catch(() => {}); // Settings exposes a retry if the server is unavailable.
-    return () => controller.abort();
+      .catch(() => { if (!cancelled) applyPreferences({ personalizedOffers: false }); })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (!cancelled) setLoadedFor(user.id);
+      });
+    return () => { cancelled = true; controller.abort(); };
   }, [user?.id]);
 
   // Initial cart load and user synchronization
@@ -138,7 +156,9 @@ const AppProvider = ({ children }) => {
   };
 
   const logout = useCallback(async () => {
+    setLoadedFor(null);
     setAccountTheme(null);
+    applyPreferences({});
     clearStoredAuth();
     setUser(null);
     setCart([]);
@@ -159,14 +179,16 @@ const AppProvider = ({ children }) => {
         await refreshAccessToken();
         if (cancelled) return;
         const response = await apiFetch(`${API_BASE_URL}/api/auth/me`, { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error("Session verification failed");
+        if (!response.ok) throw Object.assign(new Error("Session verification failed"), { status: response.status });
         const profile = normalizeStoredUser(await response.json());
         if (cancelled) return;
         setStoredUser(profile);
         localStorage.setItem("userId", String(profile.id));
         setUser(profile);
-      } catch {
-        if (!cancelled) clearStoredAuth();
+      } catch (err) {
+        if (cancelled) return;
+        if ([401, 403].includes(err.response?.status || err.status)) clearStoredAuth();
+        else setRestoreFailed(true);
       } finally {
         if (!cancelled) setRestoring(false);
       }
@@ -322,7 +344,12 @@ const AppProvider = ({ children }) => {
     }
   };
 
-  if (restoring) return <div role="status">Checking session...</div>;
+  if (restoreFailed) return (
+    <div role="alert">Could not reconnect.
+      <button onClick={() => { setRestoreFailed(false); setRestoring(true); }}>Retry</button>
+    </div>
+  );
+  if (restoring || (user?.id && loadedFor !== user.id)) return <div role="status">Checking session...</div>;
 
   return (
     <AppContext.Provider

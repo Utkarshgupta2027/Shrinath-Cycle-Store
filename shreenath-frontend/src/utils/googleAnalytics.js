@@ -1,3 +1,4 @@
+import { canPersonalize } from "./preferences";
 /**
  * googleAnalytics.js — GA4 integration via react-ga4
  *
@@ -25,6 +26,7 @@ let initialized = false;
  * If the Measurement ID is missing, GA4 is silently disabled in dev mode.
  */
 export function initGA() {
+  if (initialized || !canPersonalize()) return;
   if (!MEASUREMENT_ID) {
     if (process.env.NODE_ENV === "development") {
       console.warn(
@@ -52,7 +54,7 @@ export function initGA() {
 
 /** Returns true only when GA4 has been successfully initialized. */
 function isReady() {
-  return initialized && Boolean(MEASUREMENT_ID);
+  return canPersonalize() && initialized && Boolean(MEASUREMENT_ID);
 }
 
 // ─── Page View Tracking ───────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useCallback } from "react";
 import { API_BASE_URL } from "../config";
@@ -253,7 +254,7 @@ export default function Orders() {
           <FaBoxOpen className="empty-icon" />
           <h2>Please login to view your orders</h2>
           <button onClick={() => navigate("/login")} className="orders-action-btn">
-            Login
+            {translate("Login")}
           </button>
         </div>
       </div>
@@ -272,21 +273,21 @@ export default function Orders() {
 
       <div className="orders-container">
         <button className="back-link" onClick={() => navigate(-1)}>
-          <FaArrowLeft /> Back
+          <FaArrowLeft /> {translate("Back")}
         </button>
 
-        <h1 className="orders-title">My Orders</h1>
+        <h1 className="orders-title">{translate("My Orders")}</h1>
 
         {loading && <div className="orders-loading">Loading your orders...</div>}
-        {error && <div className="orders-error" role="alert">{error} <button onClick={fetchOrders}>Retry</button></div>}
+        {error && <div className="orders-error" role="alert">{error} <button onClick={fetchOrders}>{translate("Retry")}</button></div>}
 
         {!loading && orders.length === 0 && !error && (
           <div className="orders-empty">
             <FaBoxOpen className="empty-icon" />
-            <h2>No orders yet</h2>
+            <h2>{translate("No orders yet")}</h2>
             <p>Your order history will appear here after your first purchase.</p>
             <button onClick={() => navigate("/")} className="orders-action-btn">
-              Start Shopping
+              {translate("Start Shopping")}
             </button>
           </div>
         )}
@@ -315,7 +316,7 @@ export default function Orders() {
                     <span className="order-awb-badge">
                       {"📦 AWB: "}{order.awbNumber}{order.courierName ? " - " + order.courierName : ""}
                       {order.trackingUrl && (
-                        <a href={order.trackingUrl} target="_blank" rel="noreferrer" className="awb-track-link"> Track Shipment</a>
+                        <a href={order.trackingUrl} target="_blank" rel="noreferrer" className="awb-track-link"> {translate("Track Shipment")}</a>
                       )}
                     </span>
                   )}
@@ -337,10 +338,10 @@ export default function Orders() {
                         />
                         <div className="address-edit-actions">
                           <button className="save-addr-btn" onClick={() => handleUpdateAddress(order.id)} disabled={actionLoading}>
-                            <FaCheck /> Save
+                            <FaCheck /> {translate("Save")}
                           </button>
                           <button className="cancel-addr-btn" onClick={() => setEditingAddressId(null)}>
-                            <FaUndo /> Cancel
+                            <FaUndo /> {translate("Cancel")}
                           </button>
                         </div>
                       </div>
@@ -349,7 +350,7 @@ export default function Orders() {
                         <span>{order.address}</span>
                         {(order.status === "PENDING" || order.status === "PLACED" || !order.status) && (
                           <button className="edit-addr-btn" onClick={() => startEditingAddress(order)}>
-                            <FaEdit /> Edit
+                            <FaEdit /> {translate("Edit")}
                           </button>
                         )}
                       </div>
@@ -358,7 +359,7 @@ export default function Orders() {
                 )}
 
                 <div className="order-items">
-                  <h4>Items Ordered</h4>
+                  <h4>{translate("Items Ordered")}</h4>
                   {order.items && order.items.length > 0 ? (
                     <ul className="order-item-list">
                       {order.items.map((item) => (
@@ -401,13 +402,13 @@ export default function Orders() {
                   {order.status === "PENDING_PAYMENT" && order.paymentStatus === "PENDING" && order.paymentGatewayOrderId && (
                     <button className="orders-action-btn" onClick={() => navigate("/makepayment", {
                       state: { order, cartItems: order.items },
-                    })}>Resume payment</button>
+                    })}>{translate("Resume payment")}</button>
                   )}
                   <button 
                     className="track-order-btn" 
                     onClick={() => navigate(`/track/${order.id}`)}
                   >
-                    Track Order
+                    {translate("Track Order")}
                   </button>
                   {(order.paymentStatus === "PAID" || order.status === "DELIVERED") && (
                     <button
@@ -415,7 +416,7 @@ export default function Orders() {
                       onClick={() => downloadInvoice(order.id)}
                       title="Download GST Invoice"
                     >
-                      <FaFileInvoice /> Invoice
+                      <FaFileInvoice /> {translate("Invoice")}
                     </button>
                   )}
                   {canCancel(order.status) && (
@@ -424,7 +425,7 @@ export default function Orders() {
                       onClick={() => handleCancelOrder(order.id)}
                       disabled={actionLoading}
                     >
-                      <FaTimes /> Cancel Order
+                      <FaTimes /> {translate("Cancel Order")}
                     </button>
                   )}
                 </div>
@@ -454,7 +455,7 @@ export default function Orders() {
                     disabled={actionLoading}
                     onClick={() => handleReturnExchangeRequest(order.id)}
                   >
-                    Submit Request
+                    {translate("Submit Request")}
                   </button>
                 </div>
               )}

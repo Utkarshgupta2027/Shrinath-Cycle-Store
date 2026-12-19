@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useRef, useContext } from "react";
 import { API_BASE_URL } from "../config";
@@ -123,21 +124,21 @@ const Navbar = () => {
             onChange={(e) => setSearchTerm(e.target.value)}
             className="search-input"
           />
-          <button type="submit" className="search-btn">Search</button>
+          <button type="submit" className="search-btn">{translate("Search")}</button>
         </form>
 
         <div className="desktop-menu">
           <Link to="/" className={`menu-link${location.pathname === "/" ? " active" : ""}`}>
-            Home
+            {translate("Home")}
           </Link>
           <a href={isHomePage ? "#categories" : "/#categories"} className="menu-link">
-            Categories
+            {translate("Categories")}
           </a>
           <a href={isHomePage ? "#products" : "/#products"} className="menu-link">
-            Products
+            {translate("Products")}
           </a>
           <a href={isHomePage ? "#contact" : "/#contact"} className="menu-link">
-            Contact
+            {translate("Contact")}
           </a>
 
           {/* PWA Install button — desktop: only show when not installed AND prompt is available */}
@@ -163,7 +164,7 @@ const Navbar = () => {
               aria-haspopup="true"
             >
               <FaBicycle />
-              Shop
+              {translate("Shop")}
               <FaChevronDown className={`menu-dropdown-chevron${showShopMenu ? " open" : ""}`} />
             </button>
             {showShopMenu && (
@@ -242,40 +243,40 @@ const Navbar = () => {
                   <div className="dropdown-divider" />
 
                   <Link to="/useraccount" className="dropdown-item" onClick={() => setShowUserMenu(false)}>
-                    <FaUser /> My Account
+                    <FaUser /> {translate("My Account")}
                   </Link>
                   <Link to="/orders" className="dropdown-item" onClick={() => setShowUserMenu(false)}>
-                    <FaBoxOpen /> My Orders
+                    <FaBoxOpen /> {translate("My Orders")}
                   </Link>
                   <Link to="/wishlist" className="dropdown-item" onClick={() => setShowUserMenu(false)}>
-                    <FaHeart /> Wishlist
+                    <FaHeart /> {translate("Wishlist")}
                   </Link>
                   <Link to="/cart" className="dropdown-item" onClick={() => setShowUserMenu(false)}>
-                    <FaShoppingCart /> Cart
+                    <FaShoppingCart /> {translate("Cart")}
                   </Link>
 
                   {isAdminUser(user) && (
                     <>
                       <div className="dropdown-divider" />
                       <Link to="/admin" className="dropdown-item admin-item" onClick={() => setShowUserMenu(false)}>
-                        <FaShieldAlt /> Admin Panel
+                        <FaShieldAlt /> {translate("Admin Panel")}
                       </Link>
                     </>
                   )}
 
                   <div className="dropdown-divider" />
                   <Link to="/settings" className="dropdown-item" onClick={() => setShowUserMenu(false)}>
-                    <FaCog /> Settings
+                    <FaCog /> {translate("Settings")}
                   </Link>
                   <button className="dropdown-item logout-item" onClick={handleLogout}>
-                    <FaSignOutAlt /> Logout
+                    <FaSignOutAlt /> {translate("Logout")}
                   </button>
                 </div>
               )}
             </li>
           ) : (
             <li>
-              <Link to="/login" className="login-nav-btn">Login</Link>
+              <Link to="/login" className="login-nav-btn">{translate("Login")}</Link>
             </li>
           )}
         </ul>
@@ -309,7 +310,7 @@ const Navbar = () => {
             </button>
           )}
           <button type="submit" className="mobile-search-bar-btn">
-            Search
+            {translate("Search")}
           </button>
         </form>
       </div>
@@ -327,12 +328,12 @@ const Navbar = () => {
             </div>
           )}
           <nav className="mobile-nav">
-            <Link to="/" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Home</Link>
-            <a href={isHomePage ? "#categories" : "/#categories"} className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Categories</a>
-            <a href={isHomePage ? "#products" : "/#products"} className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Products</a>
-            <a href={isHomePage ? "#contact" : "/#contact"} className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Contact</a>
+            <Link to="/" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Home")}</Link>
+            <a href={isHomePage ? "#categories" : "/#categories"} className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Categories")}</a>
+            <a href={isHomePage ? "#products" : "/#products"} className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Products")}</a>
+            <a href={isHomePage ? "#contact" : "/#contact"} className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Contact")}</a>
             <div className="mobile-nav-group">
-              <div className="mobile-nav-group-label">Shop by category</div>
+              <div className="mobile-nav-group-label">{translate("Shop by category")}</div>
               {categoryLinks.map((item) => (
                 <Link key={item.label} to={item.to} className="mobile-nav-link mobile-sub-link" onClick={() => setMobileOpen(false)}>
                   {item.label}
@@ -340,23 +341,23 @@ const Navbar = () => {
               ))}
             </div>
             <Link to="/cart" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>
-              Cart {cartCount > 0 && <span className="mobile-badge">{cartCount}</span>}
+              {translate("Cart")} {cartCount > 0 && <span className="mobile-badge">{cartCount}</span>}
             </Link>
             <Link to="/wishlist" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>
-              Wishlist {wishlistCount > 0 && <span className="mobile-badge">{wishlistCount}</span>}
+              {translate("Wishlist")} {wishlistCount > 0 && <span className="mobile-badge">{wishlistCount}</span>}
             </Link>
             {user ? (
               <>
-                <Link to="/useraccount" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Account</Link>
-                <Link to="/orders" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Orders</Link>
-                <Link to="/settings" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Settings</Link>
+                <Link to="/useraccount" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Account")}</Link>
+                <Link to="/orders" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Orders")}</Link>
+                <Link to="/settings" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Settings")}</Link>
                 {isAdminUser(user) && (
-                  <Link to="/admin" className="mobile-nav-link admin-mobile" onClick={() => setMobileOpen(false)}>Admin Panel</Link>
+                  <Link to="/admin" className="mobile-nav-link admin-mobile" onClick={() => setMobileOpen(false)}>{translate("Admin Panel")}</Link>
                 )}
-                <button className="mobile-nav-link mobile-logout" onClick={handleLogout}>Logout</button>
+                <button className="mobile-nav-link mobile-logout" onClick={handleLogout}>{translate("Logout")}</button>
               </>
             ) : (
-              <Link to="/login" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Login / Register</Link>
+              <Link to="/login" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>{translate("Login / Register")}</Link>
             )}
 
             {/* PWA Install — mobile drawer: only show when not installed AND prompt is available */}

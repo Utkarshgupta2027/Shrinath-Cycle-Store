@@ -16,6 +16,9 @@ public class LoginSession {
     @Column(name = "logged_in") private Instant loggedIn;
     private Instant expiresAt;
     private boolean revoked;
+    @Column(length = 2048)
+    private String pushEndpoint;
+    public void subscribe(String endpoint) { pushEndpoint = endpoint; }
 
     public LoginSession(String id, Long userId, String agent, Instant expiresAt) {
         this.id = id;

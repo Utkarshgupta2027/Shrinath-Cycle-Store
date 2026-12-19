@@ -185,7 +185,10 @@ public class VisitorAnalyticsService {
                     ? lastOrderRaw.toString().substring(0, 10)
                     : "-";
 
-            Optional<User> userOpt = userRepository.findById(userId);
+            if (userId == null) continue;
+            Optional<User> userOpt = userRepository.findWithPreferencesById(userId);
+            if (userOpt.isEmpty() || !"true".equals(userOpt.get().getPreferences().get("orderHistoryVisible"))
+                    || "false".equals(userOpt.get().getPreferences().get("profileVisible"))) continue;
             String name  = userOpt.map(User::getName).orElse("Unknown");
             String email = userOpt.map(User::getEmail).orElse("-");
             String phone = userOpt.map(User::getPhoneNumber).orElse("-");

@@ -68,11 +68,45 @@ class StorefrontIntegrationTest {
     }
 
     @Test
+    void privacyFlagsAreEnforced() throws Exception {
+        mvc.perform(json(patch("/api/auth/me/settings"), Map.of("profileVisible", false,
+                "orderHistoryVisible", false, "personalizedOffers", false))).andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertFalse(authService.getRegisteredUsers().stream()
+                .anyMatch(u -> u.getId().toString().equals(uid)));
+        org.junit.jupiter.api.Assertions.assertFalse(orderService.supportCanView(Long.valueOf(uid)));
+        mvc.perform(json(put("/api/auth/me/push"), Map.of("endpoint","http://localhost/invalid")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Autowired GuptaCycle.org.Shrinath.Service.AuthService authService;
+    @Autowired GuptaCycle.org.Shrinath.Service.OrderService orderService;
+
+    @Test
+    void otpRequiresProofAndCannotBeReplayed() throws Exception {
+        var code = org.mockito.ArgumentCaptor.forClass(String.class);
+        mvc.perform(json(post("/api/auth/me/login-otp"), Map.of())).andExpect(status().isOk());
+        org.mockito.Mockito.verify(email).sendLoginCode(org.mockito.Mockito.anyString(), code.capture(),
+                org.mockito.Mockito.eq("enable login OTP"));
+        mvc.perform(json(post("/api/auth/me/login-otp"), Map.of("code",code.getValue())))
+                .andExpect(jsonPath("$.twoFactorEnabled").value(true));
+        var body = new java.util.HashMap<>(Map.of("phoneNumber","9000012345","password","old-password"));
+        mvc.perform(json(post("/api/auth/signin"), body)).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.token").doesNotExist());
+        org.mockito.Mockito.verify(email).sendLoginCode(org.mockito.Mockito.anyString(), code.capture(),
+                org.mockito.Mockito.eq("sign in"));
+        body.put("code",code.getValue());
+        mvc.perform(json(post("/api/auth/signin"), body)).andExpect(status().isOk());
+        mvc.perform(json(post("/api/auth/signin"), body)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void settingsAndSessionsAreServerManaged() throws Exception {
         String path = "/api/auth/me/settings";
         String other = login("Other browser");
         mvc.perform(get("/api/auth/me/preferences")).andExpect(status().isUnauthorized());
         mvc.perform(json(patch(path), Map.of("theme","light","smsNotifications",false))).andExpect(status().isOk());
+        mvc.perform(json(post("/api/auth/me/preferences/import"), Map.of("theme","dark","language","Hindi")))
+                .andExpect(jsonPath("$.theme").value("light")).andExpect(jsonPath("$.language").value("Hindi"));
         mvc.perform(json(patch(path), Map.of("devices",List.of()))).andExpect(status().isBadRequest());
         mvc.perform(get("/api/auth/me/preferences").header("Authorization",other).accept("application/json"))
                 .andExpect(jsonPath("$.theme").value("light"));

@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect } from "react";
 import { API_BASE_URL } from "../config";
@@ -102,16 +103,16 @@ export default function Feedback() {
     <main className={`feedback-page${isLight ? " light-surface" : ""}`}>
       {/* Breadcrumb */}
       <nav className="feedback-breadcrumb" aria-label="Breadcrumb">
-        <Link to="/">Home</Link>
+        <Link to="/">{translate("Home")}</Link>
         <span>›</span>
-        <span>Feedback</span>
+        <span>{translate("Feedback")}</span>
       </nav>
 
       <div className="feedback-layout">
         {/* ── Left hero panel ─────────────────────────────── */}
         <aside className="feedback-hero">
           <div className="feedback-eyebrow">
-            <span>💬</span> Customer Feedback
+            <span>💬</span> {translate("Customer Feedback")}
           </div>
           <h1>
             We'd love to<br />
@@ -278,7 +279,7 @@ export default function Feedback() {
                   </>
                 ) : (
                   <>
-                    <span>📩</span> Send Feedback
+                    <span>📩</span> {translate("Send Feedback")}
                   </>
                 )}
               </button>

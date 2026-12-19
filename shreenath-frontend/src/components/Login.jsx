@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
@@ -6,6 +7,8 @@ import AppContext from "../Context/Context";
 import "../styles/components/auth.css";
 
 export default function Login() {
+  const [code, setCode] = useState("");
+  const [challenge, setChallenge] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -15,6 +18,8 @@ export default function Login() {
   const { login } = useContext(AppContext);
 
   useEffect(() => {
+    setChallenge(false);
+    setCode("");
     setIdentifier("");
     setPassword("");
     setShowPassword(false);
@@ -33,11 +38,17 @@ export default function Login() {
         body: JSON.stringify({
           phoneNumber: identifier.trim(),
           password,
+          ...(challenge ? { code } : {}),
         }),
       });
 
       const data = await res.json().catch(() => ({}));
 
+      if (data.otpRequired) {
+        setChallenge(true);
+        setMsg("Enter the six-digit code sent to your email.");
+        return;
+      }
       if (!res.ok) {
         if (res.status === 429) {
           setMsg(data.message || "Too many login attempts. Please try again later.");
@@ -113,7 +124,13 @@ export default function Login() {
             </div>
           </div>
 
-          <button type="submit" className="auth-submit-btn">Login</button>
+          {challenge && <div className="input-group">
+            <label htmlFor="login-otp">Email code</label>
+            <input id="login-otp" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
+              value={code} onChange={event => setCode(event.target.value)} />
+            <button type="button" onClick={() => { setCode(""); setChallenge(false); setMsg("Sign in again to request a new code."); }}>Request another code</button>
+          </div>}
+          <button type="submit" className="auth-submit-btn">{challenge ? translate("Verify code") : translate("Login")}</button>
         </form>
 
         {msg && <p className="auth-message">{msg}</p>}

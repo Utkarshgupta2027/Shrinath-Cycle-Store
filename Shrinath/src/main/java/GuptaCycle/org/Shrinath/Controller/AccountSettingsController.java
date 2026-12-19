@@ -25,6 +25,13 @@ public class AccountSettingsController {
     private final UserRepository users;
     private final LoginSessionRepository sessions;
     private final JwtUtils jwt;
+    @org.springframework.beans.factory.annotation.Autowired
+    private GuptaCycle.org.Shrinath.Service.OrderPush push;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private GuptaCycle.org.Shrinath.Service.GoogleLink google;
+    @org.springframework.beans.factory.annotation.Autowired
+    private GuptaCycle.org.Shrinath.Service.LoginCodes codes;
 
     public AccountSettingsController(UserRepository users, LoginSessionRepository sessions, JwtUtils jwt) {
         this.users = users;
@@ -60,7 +67,70 @@ public class AccountSettingsController {
         var devices = sessions.findByUserIdAndRevokedFalseAndExpiresAtAfterOrderByLoggedInDesc(user.getId(), Instant.now())
                 .stream().map(s -> Map.of("id", s.getId(), "name", s.getDevice(), "current", s.getId().equals(current),
                         "signedIn", s.getLoggedIn())).toList();
-        return Map.of("preferences", preferences(user), "devices", devices, "loginHistory", history);
+        return Map.of("preferences", preferences(user), "devices", devices, "loginHistory", history,
+                "twoFactorEnabled", Boolean.TRUE.equals(user.getLoginOtp()),
+                "pushKey", push.key(), "pushSubscribed", sessions.findById(current).map(s -> s.getPushEndpoint() != null).orElse(false),
+                "googleClientId", google.publicId(), "googleLinked", user.getGoogleSubject() != null);
+    }
+
+    @PutMapping("/push")
+    @Transactional
+    public void subscribe(Principal principal, @RequestHeader("Authorization") String header,
+                          @RequestBody Map<String,String> body) {
+        User user = owner(principal);
+        String endpoint = body.get("endpoint");
+        if (endpoint != null) {
+            if (push.key().isEmpty() || !GuptaCycle.org.Shrinath.Service.OrderPush.allowed(endpoint))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            sessions.detach(endpoint);
+        }
+        var session = sessions.findById(jwt.sessionId(header.substring(7))).orElseThrow();
+        if (!user.getId().equals(session.getUserId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        session.subscribe(endpoint);
+        user.getPreferences().put("pushNotifications", Boolean.toString(endpoint != null));
+    }
+
+    @PostMapping("/login-otp")
+    @Transactional
+    public Map<String,Boolean> otp(Principal principal, @RequestBody Map<String,String> body) {
+        User user = owner(principal);
+        boolean enable = !Boolean.TRUE.equals(user.getLoginOtp());
+        String purpose = enable ? "enable login OTP" : "disable login OTP";
+        if (!body.containsKey("code")) {
+            codes.send(user, purpose);
+            return Map.of("sent", true);
+        }
+        if (!codes.verify(user, purpose, body.get("code"))) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        user.setLoginOtp(enable);
+        if (enable) user.setVerified(true);
+        return Map.of("twoFactorEnabled", enable);
+    }
+
+    @PostMapping("/google")
+    @Transactional
+    public void link(Principal principal, @RequestBody Map<String,String> body) {
+        if (body.getOrDefault("code", "").isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        User user = owner(principal);
+        String subject = google.exchange(body.get("code"), user.getEmail());
+        users.findByGoogleSubject(subject).filter(other -> !other.getId().equals(user.getId())).ifPresent(other -> {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        });
+        user.setGoogleSubject(subject);
+        user.setVerified(true);
+    }
+
+    @DeleteMapping("/google")
+    @Transactional
+    public void unlink(Principal principal) {
+        owner(principal).setGoogleSubject(null);
+    }
+
+    @PostMapping("/preferences/import")
+    @Transactional
+    public Map<String,Object> migrate(Principal principal, @RequestBody Map<String,Object> changes) {
+        User user = owner(principal);
+        changes.keySet().removeAll(user.getPreferences().keySet());
+        return update(principal, changes);
     }
 
     @PatchMapping("/settings")

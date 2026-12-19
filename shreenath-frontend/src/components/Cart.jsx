@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import useListRequest from "../api/useListRequest";
 import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
@@ -209,13 +210,13 @@ const Cart = () => {
     <div className="cart-page">
       <div className="cart-container">
         <button className="back-link" onClick={() => navigate("/")}>
-          <FaArrowLeft /> Continue Shopping
+          <FaArrowLeft /> {translate("Continue Shopping")}
         </button>
 
         <header className="cart-header">
           <div>
             <span className="cart-eyebrow">Checkout ready</span>
-            <h1>My Cart</h1>
+            <h1>{translate("My Cart")}</h1>
             <p>{cartItems.length} {cartItems.length === 1 ? "item" : "items"} selected for your next ride.</p>
           </div>
           <div className="cart-header-badge">
@@ -227,21 +228,21 @@ const Cart = () => {
         {message && <div className="cart-message">{message}</div>}
 
         {cartError ? (
-          <p role="alert">Could not load the cart. <button onClick={() => fetchCart()}>Retry</button></p>
+          <p role="alert">Could not load the cart. <button onClick={() => fetchCart()}>{translate("Retry")}</button></p>
         ) : cartItems.length === 0 ? (
           <div className="empty-cart">
             <FaShoppingBag />
-            <h2>Your cart is empty.</h2>
+            <h2>{translate("Your cart is empty.")}</h2>
             <p>Add cycles, parts, or accessories to see them here.</p>
             <button className="checkout-btn" onClick={() => navigate("/")}>
-              Browse Products
+              {translate("Browse Products")}
             </button>
           </div>
         ) : (
           <div className="cart-content">
             <section className="cart-main-card">
               <div className="cart-section-title">
-                <h2>Added Products</h2>
+                <h2>{translate("Added Products")}</h2>
                 <span>{cartItems.length} products</span>
               </div>
 
@@ -294,16 +295,16 @@ const Cart = () => {
                         </div>
 
                         <div className="item-total">
-                          <span>Item Total</span>
+                          <span>{translate("Item Total")}</span>
                           <strong>{formatMoney(lineTotal)}</strong>
                         </div>
 
                         <div className="item-action-buttons">
                           <button className="move-btn" onClick={() => handleMoveToWishlist(item)} disabled={loadingAction === `wishlist-${item.id}`}>
-                            <FaHeart /> Move to Wishlist
+                            <FaHeart /> {translate("Move to Wishlist")}
                           </button>
                           <button className="remove-btn" onClick={() => handleRemoveFromCart(item.id)} disabled={loadingAction === `remove-${item.id}`}>
-                            <FaTrash /> Remove
+                            <FaTrash /> {translate("Remove")}
                           </button>
                         </div>
                       </div>
@@ -315,7 +316,7 @@ const Cart = () => {
 
             <aside className="cart-sidebar">
               <section className="coupon-card">
-                <h2><FaTag /> Apply Coupon</h2>
+                <h2><FaTag /> {translate("Apply Coupon")}</h2>
                 <form onSubmit={handleApplyCoupon} className="coupon-form">
                   <input
                     type="text"
@@ -323,12 +324,12 @@ const Cart = () => {
                     onChange={(e) => setCouponCode(e.target.value)}
                     placeholder="Try RIDE10"
                   />
-                  <button type="submit">Apply</button>
+                  <button type="submit">{translate("Apply")}</button>
                 </form>
                 {appliedCoupon ? (
                   <div className="applied-coupon">
                     <span>{appliedCoupon}</span>
-                    <button type="button" onClick={handleClearCoupon}>Remove</button>
+                    <button type="button" onClick={handleClearCoupon}>{translate("Remove")}</button>
                   </div>
                 ) : (
                   <p>Use RIDE10 for 10% off above Rs. 1,000.</p>
@@ -337,34 +338,34 @@ const Cart = () => {
               </section>
 
               <section className="cart-summary">
-                <h2>Price Summary</h2>
+                <h2>{translate("Price Summary")}</h2>
                 <div className="summary-row">
-                  <span>Subtotal</span>
+                  <span>{translate("Subtotal")}</span>
                   <span>{formatMoney(summary.subtotal || localSubtotal)}</span>
                 </div>
                 <div className="summary-row discount-row">
-                  <span>Discount amount</span>
+                  <span>{translate("Discount amount")}</span>
                   <span>- {formatMoney(summary.discountAmount)}</span>
                 </div>
                 <div className="summary-row">
-                  <span>Delivery charges</span>
+                  <span>{translate("Delivery charges")}</span>
                   <span>{Number(summary.deliveryCharges) === 0 ? "Free" : formatMoney(summary.deliveryCharges)}</span>
                 </div>
                 <div className="summary-row total-row">
-                  <span>Final total</span>
+                  <span>{translate("Final total")}</span>
                   <span>{formatMoney(summary.finalTotal || localSubtotal)}</span>
                 </div>
 
                 <button className="checkout-btn" onClick={handleCheckoutClick} disabled={!canCheckout}>
-                  {userId ? "Proceed to Checkout" : "Checkout as Guest (COD)"}
+                  {userId ? translate("Proceed to Checkout") : translate("Checkout as Guest (COD)")}
                 </button>
                 <button className="continue-btn" onClick={() => navigate("/")}>
-                  Continue Shopping
+                  {translate("Continue Shopping")}
                 </button>
               </section>
 
               <section className="trust-card">
-                <div><FaLock /> Secure checkout</div>
+                <div><FaLock /> {translate("Secure checkout")}</div>
                 <div><FaCheckCircle /> Genuine products</div>
                 <div><FaUndoAlt /> Easy return support</div>
               </section>
@@ -381,11 +382,11 @@ const Cart = () => {
 
         <section className="save-later-section">
           <div className="cart-section-title">
-            <h2>Save for Later</h2>
+            <h2>{translate("Save for Later")}</h2>
             <span>{savedItems.length} saved item{savedItems.length === 1 ? "" : "s"}</span>
           </div>
           {savedStatus === "loading" ? <p>Loading wishlist...</p> : savedStatus === "error" ? (
-            <p role="alert">Wishlist unavailable. <button onClick={reloadSaved}>Retry</button></p>
+            <p role="alert">Wishlist unavailable. <button onClick={reloadSaved}>{translate("Retry")}</button></p>
           ) : savedItems.length > 0 ? (
             <div className="saved-grid">
               {savedItems.map((item) => (

@@ -162,7 +162,7 @@ public class OrderService {
             couponService.incrementUsage(savedOrder.getCouponCode());
         }
         if (savedOrder.getUserId() != null && (markPaid || "COD".equalsIgnoreCase(savedOrder.getPaymentMethod()))) {
-            userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
+            notificationRecipient(savedOrder).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
         }
 
         return savedOrder;
@@ -177,8 +177,18 @@ public class OrderService {
                 .orElseThrow(() -> new IllegalArgumentException("Order not found."));
     }
 
+    public boolean isTerminal(Order order) {
+        return Set.of("DELIVERED", "CANCELLED", "REFUNDED", "RETURNED").contains(defaultStatus(order.getStatus()));
+    }
+
+    public boolean supportCanView(Long userId) {
+        return userId == null || userRepository.findWithPreferencesById(userId)
+                .map(user -> "true".equals(user.getPreferences().get("orderHistoryVisible"))).orElse(false);
+    }
+
     public List<Order> getAllOrders() {
-        return orderRepo.findAllByOrderByOrderDateDesc();
+        return orderRepo.findAllByOrderByOrderDateDesc().stream()
+                .filter(order -> !isTerminal(order) || supportCanView(order.getUserId())).toList();
     }
 
     public Order updateOrderStatus(Long orderId, String status) {
@@ -207,11 +217,11 @@ public class OrderService {
         Order savedOrder = orderRepo.save(order);
 
         if (codPaymentCompleted) {
-            userRepository.findWithPreferencesById(savedOrder.getUserId())
-                    .ifPresent(user -> emailService.sendPaymentUpdateEmail(user.getEmail(), savedOrder));
+            notificationRecipient(savedOrder)
+                    .filter(user -> enabled(user, "emailNotifications")).ifPresent(user -> emailService.sendPaymentUpdateEmail(user.getEmail(), savedOrder));
         }
 
-        userRepository.findWithPreferencesById(savedOrder.getUserId())
+        notificationRecipient(savedOrder)
                 .ifPresent(user -> notifyStatusUpdate(user, savedOrder, normalizedStatus));
         return savedOrder;
     }
@@ -225,8 +235,8 @@ public class OrderService {
             order.setPaymentStatus("PAID");
             order.setPaidAt(LocalDateTime.now());
             Order savedOrder = orderRepo.save(order);
-            userRepository.findWithPreferencesById(savedOrder.getUserId())
-                    .ifPresent(user -> emailService.sendPaymentUpdateEmail(user.getEmail(), savedOrder));
+            notificationRecipient(savedOrder)
+                    .filter(user -> enabled(user, "emailNotifications")).ifPresent(user -> emailService.sendPaymentUpdateEmail(user.getEmail(), savedOrder));
             return savedOrder;
         } else {
             order.setPaymentStatus(normalizedPaymentStatus);
@@ -282,7 +292,7 @@ public class OrderService {
         }
 
         Order savedOrder = orderRepo.save(order);
-        userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> {
+        notificationRecipient(savedOrder).ifPresent(user -> {
             if (enabled(user, "emailNotifications")) emailService.sendCancellationEmail(user.getEmail(), savedOrder);
             if (enabled(user, "smsNotifications")) smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: cancellation update for "
                     + getProductNames(savedOrder) + " is " + savedOrder.getStatus() + ".");
@@ -310,7 +320,7 @@ public class OrderService {
         order.setUpdatedAt(LocalDateTime.now());
 
         Order savedOrder = orderRepo.save(order);
-        userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> {
+        notificationRecipient(savedOrder).ifPresent(user -> {
             if (enabled(user, "emailNotifications")) emailService.sendRefundEmail(user.getEmail(), savedOrder);
             if (enabled(user, "smsNotifications")) smsService.sendSms(user.getPhoneNumber(), "Shrinath Cycle Store: refund processed for "
                     + getProductNames(savedOrder) + ". Refund ID: " + savedOrder.getRefundId());
@@ -442,7 +452,7 @@ public class OrderService {
         order.setUpdatedAt(LocalDateTime.now());
 
         Order savedOrder = orderRepo.save(order);
-        userRepository.findWithPreferencesById(savedOrder.getUserId()).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
+        notificationRecipient(savedOrder).ifPresent(user -> notifyOrderConfirmation(user, savedOrder));
         return savedOrder;
     }
 
@@ -553,11 +563,23 @@ public class OrderService {
         return value == null ? "" : value.trim();
     }
 
+    @Autowired
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    private java.util.Optional<User> notificationRecipient(Order order) {
+        return order.getUserId() == null ? java.util.Optional.empty() : userRepository.findWithPreferencesById(order.getUserId());
+    }
+
+    private void notifyDevices(User user) {
+        if (enabled(user, "pushNotifications")) events.publishEvent(new OrderPush.Update(user.getId()));
+    }
+
     private boolean enabled(User user, String key) {
         return !"false".equals(user.getPreferences().get(key));
     }
 
     private void notifyOrderConfirmation(User user, Order order) {
+        notifyDevices(user);
         String productNames = getProductNames(order);
         String orderIdStr   = String.valueOf(order.getId());
 
@@ -578,6 +600,7 @@ public class OrderService {
     }
 
     private void notifyStatusUpdate(User user, Order order, String normalizedStatus) {
+        notifyDevices(user);
         if (enabled(user, "emailNotifications")) emailService.sendShippingUpdateEmail(user.getEmail(), order, normalizedStatus);
 
         if (!enabled(user, "smsNotifications")) return;

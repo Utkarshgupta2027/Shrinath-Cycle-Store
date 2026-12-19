@@ -295,6 +295,11 @@ public class AuthService {
                     throw new IllegalArgumentException("Phone number already registered!");
                 });
 
+        if (!email.equalsIgnoreCase(user.getEmail())) {
+            if (Boolean.TRUE.equals(user.getLoginOtp()) || user.getGoogleSubject() != null)
+                throw new IllegalArgumentException("Disable login OTP and unlink Google before changing your email.");
+            user.setVerified(false);
+        }
         user.setName(name);
         user.setEmail(email);
         user.setPhoneNumber(phoneNumber);
@@ -384,8 +389,10 @@ public class AuthService {
         userRepository.save(user);
     }
 
+    @Transactional(readOnly = true)
     public List<AdminUserSummaryResponse> getRegisteredUsers() {
         return userRepository.findAll().stream()
+                .filter(user -> !"false".equals(user.getPreferences().get("profileVisible")))
                 .sorted(Comparator.comparing(User::getId))
                 .map(user -> new AdminUserSummaryResponse(
                         user.getId(),

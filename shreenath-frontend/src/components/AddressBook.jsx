@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import apiFetch from "../api/apiFetch";
 import React, { useCallback, useEffect, useState } from "react";
 import { API_BASE_URL } from "../config";
@@ -239,7 +240,7 @@ export default function AddressBook() {
           <div className="ab-empty">
             <FaMapMarkerAlt className="ab-empty-icon" />
             <h2>Please login to manage addresses</h2>
-            <button onClick={() => navigate("/login")} className="ab-primary-btn">Login</button>
+            <button onClick={() => navigate("/login")} className="ab-primary-btn">{translate("Login")}</button>
           </div>
         </div>
       </div>
@@ -250,17 +251,17 @@ export default function AddressBook() {
     <div className="ab-page">
       <div className="ab-container">
         <button className="ab-back-btn" onClick={() => navigate(-1)}>
-          <FaArrowLeft /> Back
+          <FaArrowLeft /> {translate("Back")}
         </button>
 
         <div className="ab-header">
           <div>
-            <span className="ab-eyebrow">My Account</span>
-            <h1>Address Book</h1>
+            <span className="ab-eyebrow">{translate("My Account")}</span>
+            <h1>{translate("Address Book")}</h1>
             <p>Manage your saved delivery addresses. Set a default for faster checkout.</p>
           </div>
           <button className="ab-primary-btn" onClick={openCreate}>
-            <FaPlus /> Add New Address
+            <FaPlus /> {translate("Add New Address")}
           </button>
         </div>
 
@@ -274,13 +275,13 @@ export default function AddressBook() {
         {loading ? (
           <div className="ab-loading">Loading your addresses…</div>
         ) : loadError ? (
-          <div role="alert">Could not load addresses. <button onClick={loadAddresses}>Retry</button></div>
+          <div role="alert">Could not load addresses. <button onClick={loadAddresses}>{translate("Retry")}</button></div>
         ) : addresses.length === 0 ? (
           <div className="ab-empty">
             <FaMapMarkerAlt className="ab-empty-icon" />
-            <h2>No saved addresses</h2>
+            <h2>{translate("No saved addresses")}</h2>
             <p>Add an address to make checkout faster.</p>
-            <button className="ab-primary-btn" onClick={openCreate}><FaPlus /> Add Address</button>
+            <button className="ab-primary-btn" onClick={openCreate}><FaPlus /> {translate("Add Address")}</button>
           </div>
         ) : (
           <div className="ab-grid">
@@ -294,7 +295,7 @@ export default function AddressBook() {
                       {icon} {addr.label || "Address"}
                     </span>
                     {isDefault && (
-                      <span className="ab-default-badge"><FaStar /> Default</span>
+                      <span className="ab-default-badge"><FaStar /> {translate("Default")}</span>
                     )}
                   </div>
                   <div className="ab-card-body">
@@ -311,7 +312,7 @@ export default function AddressBook() {
                       onClick={() => openEdit(addr)}
                       disabled={actionId === addr.id}
                     >
-                      <FaEdit /> Edit
+                      <FaEdit /> {translate("Edit")}
                     </button>
                     {!isDefault && (
                       <button
@@ -319,7 +320,7 @@ export default function AddressBook() {
                         onClick={() => handleSetDefault(addr.id)}
                         disabled={actionId === addr.id}
                       >
-                        <FaStar /> Set Default
+                        <FaStar /> {translate("Set Default")}
                       </button>
                     )}
                     <button
@@ -327,7 +328,7 @@ export default function AddressBook() {
                       onClick={() => handleDelete(addr.id)}
                       disabled={actionId === addr.id}
                     >
-                      <FaTrash /> Delete
+                      <FaTrash /> {translate("Delete")}
                     </button>
                   </div>
                 </div>
@@ -342,7 +343,7 @@ export default function AddressBook() {
         <div className="ab-modal-overlay" onClick={closeForm}>
           <div className="ab-modal" onClick={(e) => e.stopPropagation()}>
             <div className="ab-modal-header">
-              <h2>{editingId ? "Edit Address" : "Add New Address"}</h2>
+              <h2>{editingId ? "Edit Address" : translate("Add New Address")}</h2>
               <button className="ab-modal-close" onClick={closeForm}><FaTimes /></button>
             </div>
 
@@ -418,7 +419,7 @@ export default function AddressBook() {
               </label>
 
               <div className="ab-form-actions">
-                <button type="button" className="ab-cancel-form-btn" onClick={closeForm}>Cancel</button>
+                <button type="button" className="ab-cancel-form-btn" onClick={closeForm}>{translate("Cancel")}</button>
                 <button type="submit" className="ab-primary-btn" disabled={saving}>
                   {saving ? "Saving…" : editingId ? "Update Address" : "Save Address"}
                 </button>

@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import useListRequest from "../api/useListRequest";
 import apiFetch from "../api/apiFetch";
 import React, { useState, useEffect, useRef, useCallback, useContext } from "react";
@@ -465,12 +466,12 @@ function Home() {
               {slide.cta} <FaArrowRight />
             </a>
             <Link to="/wishlist" className="hero-cta-secondary">
-              <FaHeart /> My Wishlist
+              <FaHeart /> {translate("My Wishlist")}
             </Link>
           </div>
           <InstallButton />
           <div className="hero-stats">
-            <div className="hero-stat"><span className="stat-num">500+</span><span>Products</span></div>
+            <div className="hero-stat"><span className="stat-num">500+</span><span>{translate("Products")}</span></div>
             <div className="hero-stat-divider" />
             <div className="hero-stat"><span className="stat-num">10k+</span><span>Happy Riders</span></div>
             <div className="hero-stat-divider" />
@@ -517,7 +518,7 @@ function Home() {
       <section className="categories-section" id="categories">
         <div className="section-container">
           <div className="section-heading">
-            <h2>Shop by Category</h2>
+            <h2>{translate("Shop by Category")}</h2>
             <p>Use the quick menu below to jump straight to bicycles, parts, accessories, new arrivals, or tools.</p>
           </div>
 
@@ -558,7 +559,7 @@ function Home() {
                     className="category-group-cta"
                     onClick={() => handleCategorySelect(group.key)}
                   >
-                    Explore {group.title} <FaArrowRight />
+                    {translate("Explore")} {group.title} <FaArrowRight />
                   </button>
 
                   {group.subcategories?.length ? (
@@ -621,7 +622,7 @@ function Home() {
               <p>{sectionSubtitle}</p>
             </div>
             <Link to="/cart" className="view-cart-btn">
-              <FaShoppingCart /> View Cart
+              <FaShoppingCart /> {translate("View Cart")}
             </Link>
           </div>
 
@@ -647,12 +648,12 @@ function Home() {
           {/* Category filter pills */}
           <div className="filter-toolbar">
             <div className="filter-toolbar-copy">
-              <span className="filter-toolbar-label">Quick filters</span>
+              <span className="filter-toolbar-label">{translate("Quick filters")}</span>
               <p>Choose a main category or a bicycle type to narrow the product list.</p>
             </div>
             {activeCategory !== "All" && (
               <button className="clear-filter-btn" onClick={() => setActiveCategory("All")}>
-                Clear Filter
+                {translate("Clear Filter")}
               </button>
             )}
           </div>
@@ -705,10 +706,10 @@ function Home() {
                       />
                       {/* Badges */}
                       {product.quantity <= 5 && product.quantity > 0 && (
-                        <span className="badge badge-low">Low Stock</span>
+                        <span className="badge badge-low">{translate("Low Stock")}</span>
                       )}
                       {product.quantity === 0 && (
-                        <span className="badge badge-out">Out of Stock</span>
+                        <span className="badge badge-out">{translate("Out of Stock")}</span>
                       )}
                       {/* Mock featured for aesthetic purposes */}
                       {product.id % 2 !== 0 && product.quantity > 0 && (
@@ -716,7 +717,7 @@ function Home() {
                       )}
 
                       {savingsPercent > 0 && (
-                        <div className="floating-discount-badge">Save {savingsPercent}%</div>
+                        <div className="floating-discount-badge">{translate("Save")} {savingsPercent}%</div>
                       )}
 
                       {/* Wishlist */}
@@ -792,7 +793,7 @@ function Home() {
                           </button>
                         )}
                         <Link to={`/product/${product.id}`} className="view-details-btn">
-                          View
+                          {translate("View")}
                         </Link>
                       </div>
                     </div>
@@ -802,9 +803,9 @@ function Home() {
             ) : (
               <div className="empty-products">
                 <FaFilter />
-                <p>No products found{searchQuery ? ` for "${searchQuery}"` : ""}.</p>
+                <p>{translate("No products found")}{searchQuery ? ` for "${searchQuery}"` : ""}.</p>
                 <button className="reset-filter-btn" onClick={() => setActiveCategory("All")}>
-                  Reset Filter
+                  {translate("Reset Filter")}
                 </button>
               </div>
             )}
@@ -817,23 +818,23 @@ function Home() {
       <section className="contact-section" id="contact">
         <div className="section-container">
           <div className="section-heading">
-            <h2>Visit Our Store</h2>
+            <h2>{translate("Visit Our Store")}</h2>
             <p>We're always happy to help you find the perfect cycle</p>
           </div>
           <div className="contact-grid">
             <div className="contact-card">
               <FaMapMarkerAlt className="contact-icon" />
-              <h4>Address</h4>
+              <h4>{translate("Address")}</h4>
               <p>Shreenath Cycle Store<br />Dhanush Chauraha Karwi, Chitrakoot<br />Uttar Pradesh – 210205</p>
             </div>
             <div className="contact-card">
               <FaPhoneAlt className="contact-icon" />
-              <h4>Phone</h4>
+              <h4>{translate("Phone")}</h4>
               <p>+91 70520 50415<br />Mon – Sun: 9 AM to 8 PM</p>
             </div>
             <div className="contact-card">
               <FaClock className="contact-icon" />
-              <h4>Store Hours</h4>
+              <h4>{translate("Store Hours")}</h4>
               <p>Monday – Sunday<br />9:00 AM – 8:00 PM<br />Saturday: 10 AM – 6 PM</p>
             </div>
           </div>

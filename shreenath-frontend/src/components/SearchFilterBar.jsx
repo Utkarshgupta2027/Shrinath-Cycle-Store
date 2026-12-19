@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import apiFetch from "../api/apiFetch";
 import React, { useState, useCallback, useEffect } from "react";
 import { API_BASE_URL } from "../config";
@@ -197,7 +198,7 @@ export default function SearchFilterBar({ onFilterChange, totalResults, selected
             onClick={() => setExpanded((v) => !v)}
           >
             <FaFilter />
-            Filters
+            {translate("Filters")}
             {activeFilterCount > 0 && (
               <span className="sfb-filter-badge">{activeFilterCount}</span>
             )}
@@ -212,7 +213,7 @@ export default function SearchFilterBar({ onFilterChange, totalResults, selected
           <span>{totalResults} product{totalResults !== 1 ? "s" : ""} found</span>
           {activeFilterCount > 0 && (
             <button className="sfb-reset-link" onClick={handleReset}>
-              <FaTimes /> Clear all filters
+              <FaTimes /> {translate("Clear all filters")}
             </button>
           )}
         </div>
@@ -250,7 +251,7 @@ export default function SearchFilterBar({ onFilterChange, totalResults, selected
 
             {/* Category chips */}
             <div className="sfb-panel-section">
-              <h4 className="sfb-section-title">Category</h4>
+              <h4 className="sfb-section-title">{translate("Category")}</h4>
               <div className="sfb-chip-grid">
                 {CATEGORY_OPTIONS.map((cat) => (
                   <button
@@ -268,7 +269,7 @@ export default function SearchFilterBar({ onFilterChange, totalResults, selected
 
             {/* Brand chips */}
             <div className="sfb-panel-section">
-              <h4 className="sfb-section-title">Brand</h4>
+              <h4 className="sfb-section-title">{translate("Brand")}</h4>
               <div className="sfb-chip-grid">
                 {brandOptions.map((brand) => (
                   <button
@@ -286,7 +287,7 @@ export default function SearchFilterBar({ onFilterChange, totalResults, selected
 
             {/* In-stock toggle */}
             <div className="sfb-panel-section sfb-toggle-section">
-              <h4 className="sfb-section-title">Availability</h4>
+              <h4 className="sfb-section-title">{translate("Availability")}</h4>
               <label className="sfb-toggle-label" htmlFor="sfb-instock-toggle">
                 <div
                   id="sfb-instock-toggle"
@@ -299,17 +300,17 @@ export default function SearchFilterBar({ onFilterChange, totalResults, selected
                 >
                   <div className="sfb-toggle-knob" />
                 </div>
-                <span>In Stock Only</span>
+                <span>{translate("In Stock Only")}</span>
               </label>
             </div>
           </div>
 
           <div className="sfb-panel-actions">
             <button className="sfb-apply-btn" id="sfb-apply-btn" onClick={handleApply}>
-              Apply Filters
+              {translate("Apply Filters")}
             </button>
             <button className="sfb-reset-btn" id="sfb-reset-btn" onClick={handleReset}>
-              <FaTimes /> Reset All
+              <FaTimes /> {translate("Reset All")}
             </button>
           </div>
         </div>

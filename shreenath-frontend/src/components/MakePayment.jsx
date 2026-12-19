@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import React, { useContext, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FaArrowLeft, FaLock, FaReceipt } from "react-icons/fa";
@@ -93,11 +94,11 @@ export default function MakePayment() {
   return (
     <main className="payment-page">
       <div className="payment-shell">
-        {!payment && <button className="payment-back-link" disabled={!!progress} onClick={() => navigate(-1)}><FaArrowLeft /> Back</button>}
+        {!payment && <button className="payment-back-link" disabled={!!progress} onClick={() => navigate(-1)}><FaArrowLeft /> {translate("Back")}</button>}
         <header className="payment-header">
           <div>
             <span className="payment-eyebrow">{payment || order.id ? `Order #${payment?.orderId || order.id}` : "Online checkout"}</span>
-            <h1>{confirmed ? (demo ? "Demo completed" : "Payment confirmed") : "Review and pay"}</h1>
+            <h1>{confirmed ? (demo ? "Demo completed" : translate("Payment confirmed")) : translate("Review and pay")}</h1>
             <p>{demo ? "Demo mode. No money will be transferred." : "Choose UPI, card or net banking in Razorpay Checkout."}</p>
           </div>
         </header>
@@ -113,7 +114,7 @@ export default function MakePayment() {
               <p>Delivery — {money(summary.deliveryCharges || 0)}</p>
             </div>
             <div className="payment-card">
-              <h2>Delivery details</h2>
+              <h2>{translate("Delivery details")}</h2>
               <p>{order.address}</p>
             </div>
           </section>
@@ -122,13 +123,13 @@ export default function MakePayment() {
             {payment && total !== order.totalAmount && !confirmed && <p role="alert">The total changed. Review the updated amount before paying.</p>}
             {error && <p role="alert" className="payment-message">{error}</p>}
             {confirmed ? (
-              <button className="secondary-btn" onClick={receipt}><FaReceipt /> Download receipt</button>
+              <button className="secondary-btn" onClick={receipt}><FaReceipt /> {translate("Download receipt")}</button>
             ) : (
               <button className="pay-now-btn" disabled={!!progress} onClick={pay}>
                 <FaLock /> {progress || (proof ? "Check payment status" : demo ? "Confirm demo" : "Continue to Razorpay")}
               </button>
             )}
-            <Link className="secondary-btn" to="/orders">View my orders</Link>
+            <Link className="secondary-btn" to="/orders">{translate("View my orders")}</Link>
           </aside>
         </div>
       </div>

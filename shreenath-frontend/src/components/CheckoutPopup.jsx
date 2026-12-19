@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import apiFetch from "../api/apiFetch";
 import React, { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { API_BASE_URL } from "../config";
@@ -399,13 +400,13 @@ function CheckoutPopup() {
     <div className="checkout-page">
       <div className="checkout-container">
         <button className="back-link" onClick={() => navigate(-1)}>
-          <FaArrowLeft /> Back to Cart
+          <FaArrowLeft /> {translate("Back to Cart")}
         </button>
 
         <header className="checkout-header">
           <div>
-            <span className="checkout-eyebrow">Secure checkout</span>
-            <h1>Checkout</h1>
+            <span className="checkout-eyebrow">{translate("Secure checkout")}</span>
+            <h1>{translate("Checkout")}</h1>
             <p>Review delivery, coupons, payment, and policies before placing your order.</p>
           </div>
           <div className="checkout-header-badge"><FaLock /> 256-bit secure order flow</div>
@@ -423,15 +424,15 @@ function CheckoutPopup() {
                   <path fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8" />
                 </svg>
               </div>
-              <h2 id="order-success-title">Order Placed Successfully!</h2>
+              <h2 id="order-success-title">{translate("Order Placed Successfully!")}</h2>
               <p className="order-success-order-id">Order #{confirmation.id}</p>
               <div className="order-success-details">
                 <div>
-                  <span>Due on delivery</span>
+                  <span>{translate("Due on delivery")}</span>
                   <strong>{formatMoney(confirmation.total)}</strong>
                 </div>
                 <div>
-                  <span>Delivery</span>
+                  <span>{translate("Delivery")}</span>
                   <strong>{confirmation.estimate}</strong>
                 </div>
               </div>
@@ -448,7 +449,7 @@ function CheckoutPopup() {
                 className="order-success-btn"
                 onClick={() => navigate(userId ? "/orders" : "/")}
               >
-                {userId ? "View My Orders" : "Continue Shopping"}
+                {userId ? "View My Orders" : translate("Continue Shopping")}
               </button>
               <button
                 className="order-success-close"
@@ -465,7 +466,7 @@ function CheckoutPopup() {
           <div className="checkout-left">
             {/* ── Login / Guest ── */}
             <section className="checkout-section-card">
-              <div className="section-title"><FaShieldAlt className="section-icon" /><h2>{userId ? "Account checkout" : "Guest checkout"}</h2></div>
+              <div className="section-title"><FaShieldAlt className="section-icon" /><h2>{userId ? "Account checkout" : translate("Guest checkout")}</h2></div>
               <p className="checkout-note">
                 {userId
                   ? `Checking out as ${user?.name || user?.username || "customer"}. One-click checkout is available for saved addresses.`
@@ -473,7 +474,7 @@ function CheckoutPopup() {
               </p>
               {!userId && (
                 <div className="checkout-mode-row">
-                  <button onClick={() => navigate("/login")}>Sign in to pay online</button>
+                  <button onClick={() => navigate("/login")}>{translate("Sign in to pay online")}</button>
                 </div>
               )}
               {userId && (
@@ -487,15 +488,15 @@ function CheckoutPopup() {
             <section className="checkout-section-card">
               <div className="section-title">
                 <FaMapMarkerAlt className="section-icon" />
-                <h2>Delivery Address</h2>
+                <h2>{translate("Delivery Address")}</h2>
                 {userId && (
                   <button className="manage-addr-link" onClick={() => navigate("/addresses")}>
-                    Manage Addresses
+                    {translate("Manage Addresses")}
                   </button>
                 )}
               </div>
 
-              {addressError && <p role="alert">Saved addresses unavailable. <button onClick={loadSavedAddresses}>Retry</button></p>}
+              {addressError && <p role="alert">Saved addresses unavailable. <button onClick={loadSavedAddresses}>{translate("Retry")}</button></p>}
               {savedAddresses.length > 0 && (
                 <div className="saved-address-grid">
                   {savedAddresses.map((savedAddress) => (
@@ -507,7 +508,7 @@ function CheckoutPopup() {
                       <div className="saved-addr-label-row">
                         <strong>{savedAddress.label || "Saved Address"}</strong>
                         {(savedAddress.isDefault || savedAddress.default) && (
-                          <span className="saved-addr-default"><FaStar /> Default</span>
+                          <span className="saved-addr-default"><FaStar /> {translate("Default")}</span>
                         )}
                       </div>
                       <span>{savedAddress.line1}</span>
@@ -547,11 +548,11 @@ function CheckoutPopup() {
 
             {/* ── Order Summary ── */}
             <section className="checkout-section-card">
-              <div className="section-title"><FaShoppingBag className="section-icon" /><h2>Order Summary</h2></div>
+              <div className="section-title"><FaShoppingBag className="section-icon" /><h2>{translate("Order Summary")}</h2></div>
               {loadingCart ? (
                 <p className="checkout-loading">Loading your cart...</p>
               ) : cartItems.length === 0 ? (
-                <div className="empty-cart-msg"><p>Your cart is empty.</p><button onClick={() => navigate("/")}>Browse Products</button></div>
+                <div className="empty-cart-msg"><p>{translate("Your cart is empty.")}</p><button onClick={() => navigate("/")}>{translate("Browse Products")}</button></div>
               ) : (
                 <ul className="checkout-item-list">
                   {cartItems.map((item) => (
@@ -572,7 +573,7 @@ function CheckoutPopup() {
 
             {/* ── Delivery Options ── */}
             <section className="checkout-section-card">
-              <div className="section-title"><FaTruck className="section-icon" /><h2>Delivery Options</h2></div>
+              <div className="section-title"><FaTruck className="section-icon" /><h2>{translate("Delivery Options")}</h2></div>
               <div className="delivery-option-grid">
                 {Object.entries(DELIVERY_OPTIONS).map(([key, option]) => (
                   <button key={key} className={deliveryOption === key ? "active" : ""} onClick={() => setDeliveryOption(key)}>
@@ -598,7 +599,7 @@ function CheckoutPopup() {
 
             {/* ── Payment Method ── */}
             <section className="checkout-section-card">
-              <div className="section-title"><FaCreditCard className="section-icon" /><h2>Payment Method</h2></div>
+              <div className="section-title"><FaCreditCard className="section-icon" /><h2>{translate("Payment Method")}</h2></div>
               <div className="payment-method-grid">
                 {PAYMENT_METHODS.map((method) => (
                   <button key={method.key} className={paymentMethod === method.key ? "active" : ""} onClick={() => setPaymentMethod(method.key)} disabled={!userId && method.key !== "cod"}>
@@ -616,34 +617,34 @@ function CheckoutPopup() {
           {/* ── Price Breakdown ── */}
           <aside className="checkout-right">
             <div className="order-summary-card">
-              <h2>Price Breakdown</h2>
+              <h2>{translate("Price Breakdown")}</h2>
               <form className="coupon-form" onSubmit={handleApplyCoupon}>
                 <input placeholder="Apply coupon / promo code" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} />
-                <button type="submit"><FaTag /> Apply</button>
+                <button type="submit"><FaTag /> {translate("Apply")}</button>
               </form>
               {couponMessage && <p className="coupon-message">{couponMessage}</p>}
               <div className="summary-lines">
                 <div className="summary-line"><span>Subtotal ({cartItems.length} items)</span><span>{formatMoney(localSubtotal)}</span></div>
-                <div className="summary-line discount-line"><span>Discount {appliedCoupon ? `(${appliedCoupon})` : ""}</span><span>- {formatMoney(summary.discountAmount)}</span></div>
+                <div className="summary-line discount-line"><span>{translate("Discount")} {appliedCoupon ? `(${appliedCoupon})` : ""}</span><span>- {formatMoney(summary.discountAmount)}</span></div>
                 <div className="summary-line">
-                  <span>Delivery charges</span>
+                  <span>{translate("Delivery charges")}</span>
                   <span className={selectedDeliveryCharge === 0 ? "free-delivery" : ""}>
                     {selectedDeliveryCharge === 0 ? "FREE" : formatMoney(selectedDeliveryCharge)}
                   </span>
                 </div>
-                <div className="summary-line total-line"><span>Final total amount</span><span>{formatMoney(finalTotal)}</span></div>
+                <div className="summary-line total-line"><span>{translate("Final total amount")}</span><span>{formatMoney(finalTotal)}</span></div>
               </div>
               <label className="terms-row">
                 <input type="checkbox" checked={acceptTerms} onChange={() => setAcceptTerms((v) => !v)} />
                 I agree to terms, return policy, warranty policy, and delivery terms.
               </label>
               <button className="confirm-order-btn" onClick={handleConfirm} disabled={placing || loadingCart || cartItems.length === 0}>
-                {placing ? "Placing Order..." : paymentMethod === "cod" ? "Place COD Order" : "Review Payment"}
+                {placing ? "Placing Order..." : paymentMethod === "cod" ? translate("Place COD Order") : translate("Review Payment")}
               </button>
               <div className="secure-badges">
                 <span><FaLock /> Secure payment</span>
                 <span><FaShieldAlt /> Buyer protection</span>
-                <span><FaCheckCircle /> Order confirmation</span>
+                <span><FaCheckCircle /> {translate("Order confirmation")}</span>
               </div>
             </div>
           </aside>

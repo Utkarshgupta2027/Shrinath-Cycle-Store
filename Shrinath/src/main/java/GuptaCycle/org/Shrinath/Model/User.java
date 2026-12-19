@@ -32,6 +32,13 @@ public class User {
     @Column(name = "preference_value")
     private java.util.Map<String, String> preferences = new java.util.HashMap<>();
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(unique = true)
+    private String googleSubject;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Boolean loginOtp;
+
     private boolean verified = false;
 
     /** Transient — carries the email verification OTP during registration only. Never stored in DB. */

@@ -1,3 +1,4 @@
+import { translate } from "../utils/language";
 import AppContext from "../Context/Context";
 import useListRequest from "../api/useListRequest";
 import React, { useEffect, useState } from "react";
@@ -206,7 +207,7 @@ export default function UserAccount() {
         <div className="account-container">
           <div className="account-login-card">
             <FaUserCircle />
-            <h1>My Account</h1>
+            <h1>{translate("My Account")}</h1>
             <p>Please login to view your profile, orders, addresses, and support options.</p>
             <button className="account-primary-btn" onClick={() => navigate("/login")}>
               <FaSignInAlt /> Login to your account
@@ -225,17 +226,17 @@ export default function UserAccount() {
             {(user.name || user.username || "U")[0].toUpperCase()}
           </div>
           <div className="account-hero-info">
-            <span className="account-eyebrow">My Account</span>
+            <span className="account-eyebrow">{translate("My Account")}</span>
             <h1>{user.name || user.username || "Customer"}</h1>
             <p><FaEnvelope /> {user.email || "Email not set"}</p>
             <p><FaPhoneAlt /> {user.phoneNo || user.phoneNumber || "Phone not set"}</p>
           </div>
           <div className="account-hero-actions">
             <button className="account-primary-btn" onClick={() => setShowProfileForm((value) => !value)}>
-              <FaEdit /> Edit Profile
+              <FaEdit /> {translate("Edit Profile")}
             </button>
             <button className="account-secondary-btn" onClick={() => setShowPasswordForm((value) => !value)}>
-              <FaLock /> Change Password
+              <FaLock /> {translate("Change Password")}
             </button>
           </div>
         </header>
@@ -246,23 +247,23 @@ export default function UserAccount() {
         {showProfileForm && (
           <section className="account-panel">
             <div className="account-section-title">
-              <h2>Edit Profile</h2>
+              <h2>{translate("Edit Profile")}</h2>
               <span>Update your basic profile details</span>
             </div>
             <form className="account-form grid-form" onSubmit={handleProfileSubmit}>
               <label>
-                Name
+                {translate("Name")}
                 <input value={profileForm.name} onChange={(e) => setProfileForm((prev) => ({ ...prev, name: e.target.value }))} />
               </label>
               <label>
-                Email
+                {translate("Email")}
                 <input type="email" value={profileForm.email} onChange={(e) => setProfileForm((prev) => ({ ...prev, email: e.target.value }))} />
               </label>
               <label>
-                Phone
+                {translate("Phone")}
                 <input value={profileForm.phoneNumber} onChange={(e) => setProfileForm((prev) => ({ ...prev, phoneNumber: e.target.value }))} />
               </label>
-              <button className="account-primary-btn" type="submit">Save Profile</button>
+              <button className="account-primary-btn" type="submit">{translate("Save Profile")}</button>
             </form>
           </section>
         )}
@@ -270,23 +271,23 @@ export default function UserAccount() {
         {showPasswordForm && (
           <section className="account-panel">
             <div className="account-section-title">
-              <h2>Change Password</h2>
+              <h2>{translate("Change Password")}</h2>
               <span>Keep your account secure</span>
             </div>
             <form className="account-form grid-form" onSubmit={handlePasswordSubmit}>
               <label>
-                Current Password
+                {translate("Current Password")}
                 <input type="password" value={passwordForm.currentPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))} />
               </label>
               <label>
-                New Password
+                {translate("New Password")}
                 <input type="password" value={passwordForm.newPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))} />
               </label>
               <label>
-                Confirm Password
+                {translate("Confirm Password")}
                 <input type="password" value={passwordForm.confirmPassword} onChange={(e) => setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))} />
               </label>
-              <button className="account-primary-btn" type="submit">Update Password</button>
+              <button className="account-primary-btn" type="submit">{translate("Update Password")}</button>
             </form>
           </section>
         )}
@@ -294,40 +295,40 @@ export default function UserAccount() {
         <section className="account-grid">
           <article className="account-panel">
             <div className="account-section-title">
-              <h2>Personal Details</h2>
+              <h2>{translate("Personal Details")}</h2>
               <span>Name, phone, email</span>
             </div>
             <div className="personal-details-list">
-              <div><span>Name</span><strong>{user.name || user.username || "Not set"}</strong></div>
-              <div><span>Phone</span><strong>{user.phoneNo || user.phoneNumber || "Not set"}</strong></div>
-              <div><span>Email</span><strong>{user.email || "Not set"}</strong></div>
-              <div><span>Role</span><strong className="account-role">{user.role || "CUSTOMER"}</strong></div>
+              <div><span>{translate("Name")}</span><strong>{user.name || user.username || "Not set"}</strong></div>
+              <div><span>{translate("Phone")}</span><strong>{user.phoneNo || user.phoneNumber || "Not set"}</strong></div>
+              <div><span>{translate("Email")}</span><strong>{user.email || "Not set"}</strong></div>
+              <div><span>{translate("Role")}</span><strong className="account-role">{user.role || "CUSTOMER"}</strong></div>
             </div>
           </article>
 
           <article className="account-panel shortcut-panel">
             <div className="account-section-title">
-              <h2>Quick Shortcuts</h2>
+              <h2>{translate("Quick Shortcuts")}</h2>
               <span>Fast access</span>
             </div>
             <Link to="/wishlist" className="shortcut-card"><FaHeart /> Wishlist shortcut</Link>
-            <Link to="/orders" className="shortcut-card"><FaBoxOpen /> Full order history</Link>
-            {isAdminUser(user) && <Link to="/admin" className="shortcut-card"><FaUserShield /> Admin Panel</Link>}
+            <Link to="/orders" className="shortcut-card"><FaBoxOpen /> {translate("Full order history")}</Link>
+            {isAdminUser(user) && <Link to="/admin" className="shortcut-card"><FaUserShield /> {translate("Admin Panel")}</Link>}
           </article>
         </section>
 
         <section className="account-panel">
           <div className="account-section-title">
-            <h2>Address Management</h2>
+            <h2>{translate("Address Management")}</h2>
             <span>Add, edit, or delete delivery addresses</span>
           </div>
 
-          <Link className="account-primary-btn" to="/addresses"><FaMapMarkerAlt /> Manage saved addresses</Link>
+          <Link className="account-primary-btn" to="/addresses"><FaMapMarkerAlt /> {translate("Manage saved addresses")}</Link>
         </section>
 
         <section className="account-panel">
           <div className="account-section-title">
-            <h2>My Orders</h2>
+            <h2>{translate("My Orders")}</h2>
             <span>Order history, status, tracking, invoice</span>
           </div>
 
@@ -335,7 +336,7 @@ export default function UserAccount() {
             <div className="account-empty-inline">Loading orders...</div>
           ) : ordersStatus === "error" ? (
             <div className="account-empty-inline" role="alert">
-              Unable to load orders. <button type="button" onClick={retryOrders}>Retry</button>
+              Unable to load orders. <button type="button" onClick={retryOrders}>{translate("Retry")}</button>
             </div>
           ) : latestOrders.length > 0 ? (
             <div className="account-order-list">
@@ -349,7 +350,7 @@ export default function UserAccount() {
                   <div className="order-detail-actions">
                     <span><FaShippingFast /> Tracking: TRK-{order.id}-SC</span>
                     <span><FaFileInvoice /> Invoice ready</span>
-                    <button onClick={() => navigate("/orders")}>View Details</button>
+                    <button onClick={() => navigate("/orders")}>{translate("View Details")}</button>
                   </div>
                 </article>
               ))}
@@ -362,7 +363,7 @@ export default function UserAccount() {
         <section className="account-grid">
           <article className="account-panel">
             <div className="account-section-title">
-              <h2>Saved Payment Methods</h2>
+              <h2>{translate("Saved Payment Methods")}</h2>
               <span>Optional checkout helpers</span>
             </div>
             <div className="payment-list">
@@ -403,7 +404,7 @@ export default function UserAccount() {
         <section className="account-grid">
           <article className="account-panel service-panel">
             <FaUndoAlt />
-            <h2>Returns & Refunds</h2>
+            <h2>{translate("Returns & Refunds")}</h2>
             <p>Request return support within eligible return windows. Refunds are processed after item inspection.</p>
             <button onClick={() => navigate("/orders")} className="account-secondary-btn">
               <FaRedoAlt /> View return eligible orders
@@ -412,7 +413,7 @@ export default function UserAccount() {
 
           <article className="account-panel service-panel">
             <FaHeadset />
-            <h2>Help & Support</h2>
+            <h2>{translate("Help & Support")}</h2>
             <p>Need help with orders, warranty, payment, or delivery? Contact Shreenath Cycle Store.</p>
             <a href="tel:+917052050415" className="account-secondary-btn">
               <FaQuestionCircle /> Call +91 70520 50415
@@ -426,7 +427,7 @@ export default function UserAccount() {
             <span>Secure account controls</span>
           </div>
           <button className="logout-btn" onClick={handleLogout}>
-            <FaSignOutAlt /> Logout
+            <FaSignOutAlt /> {translate("Logout")}
           </button>
         </section>
       </div>

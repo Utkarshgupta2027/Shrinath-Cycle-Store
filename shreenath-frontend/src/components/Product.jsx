@@ -1,3 +1,5 @@
+import { canPersonalize } from "../utils/preferences";
+import { translate } from "../utils/language";
 import useListRequest from "../api/useListRequest";
 import apiFetch from "../api/apiFetch";
 import React, { useEffect, useState, useContext } from "react";
@@ -90,7 +92,7 @@ const Product = () => {
   const { items: reviews, status: reviewsStatus, retry: loadReviews } =
     useListRequest(`${API_BASE_URL}/api/product/${productId}/reviews?sortBy=${reviewSortBy}`);
   const { items: catalog, status: relatedStatus, retry: reloadRelated } =
-    useListRequest(`${API_BASE_URL}/api/products`);
+    useListRequest(canPersonalize() ? `${API_BASE_URL}/api/products` : null);
   const relatedProducts = catalog.filter(item => Number(item.id) !== Number(productId) &&
     (item.category === product?.category || item.brand === product?.brand)).slice(0, 4);
   const [reviewStatus, setReviewStatus] = useState("");
@@ -356,7 +358,7 @@ const Product = () => {
     <div className="product-page">
       <div className="product-container">
         <button className="back-link" onClick={() => navigate(-1)}>
-          <FaArrowLeft /> Back to products
+          <FaArrowLeft /> {translate("Back to products")}
         </button>
 
         {actionMessage && <div className="product-action-message">{actionMessage}</div>}
@@ -439,7 +441,7 @@ const Product = () => {
 
             <div className="variant-section">
               <div>
-                <h3>Color</h3>
+                <h3>{translate("Color")}</h3>
                 <div className="chip-row">
                   {COLOR_OPTIONS.map((color) => (
                     <button
@@ -477,7 +479,7 @@ const Product = () => {
             </div>
 
             <form className="delivery-check" onSubmit={handleDeliveryCheck}>
-              <label htmlFor="pincode">Delivery check</label>
+              <label htmlFor="pincode">{translate("Delivery check")}</label>
               <div>
                 <input
                   id="pincode"
@@ -487,25 +489,25 @@ const Product = () => {
                   placeholder="Enter pincode"
                   maxLength="6"
                 />
-                <button type="submit">Check</button>
+                <button type="submit">{translate("Check")}</button>
               </div>
               <span>{deliveryMessage || "Estimated delivery: 2-5 business days after dispatch."}</span>
             </form>
 
             <div className="product-buttons">
               <button className="add-btn" onClick={() => handleAddToCart(product)} disabled={stockStatus.tone === "out"}>
-                <FaShoppingCart /> Add to Cart
+                <FaShoppingCart /> {translate("Add to Cart")}
               </button>
               <button className="buy-btn" onClick={() => handleAddToCart(product, true)} disabled={stockStatus.tone === "out"}>
-                Buy Now
+                {translate("Buy Now")}
               </button>
               <button className={`wishlist-detail-btn${isWishlisted ? " active" : ""}`} onClick={toggleWishlist}>
-                {isWishlisted ? <FaHeart /> : <FaRegHeart />} Wishlist
+                {isWishlisted ? <FaHeart /> : <FaRegHeart />} {translate("Wishlist")}
               </button>
             </div>
 
             <div className="share-row">
-              <button type="button" onClick={handleShare}><FaShareAlt /> Share product</button>
+              <button type="button" onClick={handleShare}><FaShareAlt /> {translate("Share product")}</button>
               <a href={`https://wa.me/?text=${encodeURIComponent(`${product.name} ${window.location.href}`)}`} target="_blank" rel="noreferrer"><FaWhatsapp /></a>
               <a href="https://www.facebook.com/sharer/sharer.php" target="_blank" rel="noreferrer"><FaFacebookF /></a>
               <a href="https://www.instagram.com/" target="_blank" rel="noreferrer"><FaInstagram /></a>
@@ -514,10 +516,10 @@ const Product = () => {
             {isAdmin && (
               <div className="admin-actions">
                 <button className="update-btn" onClick={() => navigate(`/updateproduct/${product.id}`)}>
-                  <FaEdit /> Edit
+                  <FaEdit /> {translate("Edit")}
                 </button>
                 <button className="delete-btn" onClick={handleDelete}>
-                  <FaTrash /> Delete
+                  <FaTrash /> {translate("Delete")}
                 </button>
               </div>
             )}
@@ -526,7 +528,7 @@ const Product = () => {
 
         <section className="product-info-grid">
           <article className="info-panel wide">
-            <h2>Product Specifications</h2>
+            <h2>{translate("Product Specifications")}</h2>
             <div className="spec-grid">
               {specs.map(([label, value]) => (
                 <div className="spec-item" key={label}>
@@ -538,12 +540,12 @@ const Product = () => {
           </article>
 
           <article className="info-panel">
-            <h2>Description</h2>
+            <h2>{translate("Description")}</h2>
             <p>{product.desc || "No description provided. Contact our store team for complete product details."}</p>
           </article>
 
           <article className="info-panel">
-            <h2>Policies</h2>
+            <h2>{translate("Policies")}</h2>
             <div className="policy-list">
               <span><FaUndoAlt /> 7 day return policy</span>
               <span><FaShieldAlt /> Warranty: {product.warranty || "Brand warranty available"}</span>
@@ -554,15 +556,15 @@ const Product = () => {
         </section>
 
         <section className="trust-strip">
-          <div><FaLock /><span>Secure Payment</span></div>
+          <div><FaLock /><span>{translate("Secure Payment")}</span></div>
           <div><FaCheckCircle /><span>Genuine Products</span></div>
           <div><FaClipboardCheck /><span>Quality Checked</span></div>
-          <div><FaComments /><span>Customer Support</span></div>
+          <div><FaComments /><span>{translate("Customer Support")}</span></div>
         </section>
 
         <section className="faq-support-grid">
           <div className="faq-panel">
-            <h2><FaQuestionCircle /> Frequently Asked Questions</h2>
+            <h2><FaQuestionCircle /> {translate("Frequently Asked Questions")}</h2>
             {faqs.map(([question, answer], index) => (
               <button
                 className={`faq-item${openFaq === index ? " active" : ""}`}
@@ -584,12 +586,12 @@ const Product = () => {
           </aside>
         </section>
 
-        {relatedStatus === "error" && <p role="alert">Related products unavailable. <button onClick={reloadRelated}>Retry</button></p>}
-        {relatedProducts.length > 0 && (
+        {relatedStatus === "error" && <p role="alert">Related products unavailable. <button onClick={reloadRelated}>{translate("Retry")}</button></p>}
+        {canPersonalize() && relatedProducts.length > 0 && (
           <section className="related-section">
             <div className="section-title-row">
-              <h2>Related Products</h2>
-              <Link to="/">View all</Link>
+              <h2>{translate("Related Products")}</h2>
+              <Link to="/">{translate("View all")}</Link>
             </div>
             <div className="related-grid">
               {relatedProducts.map((item) => (
@@ -608,7 +610,7 @@ const Product = () => {
           <div className="review-panel">
             <div className="review-panel-header">
               <div>
-                <h2>Customer Reviews</h2>
+                <h2>{translate("Customer Reviews")}</h2>
                 <p>Real feedback from customers for this product.</p>
               </div>
               <div className="review-overview">
@@ -627,7 +629,7 @@ const Product = () => {
               </div>
 
               <div className="rating-input-group">
-                <span className="rating-input-label">Your rating</span>
+                <span className="rating-input-label">{translate("Your rating")}</span>
                 <div className="rating-selector">
                   {[1, 2, 3, 4, 5].map((value) => (
                     <button
@@ -683,7 +685,7 @@ const Product = () => {
 
             <div className="review-list">
               {reviewsStatus === "loading" ? <p>Loading reviews...</p> : reviewsStatus === "error" ? (
-                <p role="alert">Could not load reviews. <button onClick={loadReviews}>Retry</button></p>
+                <p role="alert">Could not load reviews. <button onClick={loadReviews}>{translate("Retry")}</button></p>
               ) : reviews.length > 0 ? (
                 reviews.map((review) => (
                   <article className="review-card" key={review.id}>

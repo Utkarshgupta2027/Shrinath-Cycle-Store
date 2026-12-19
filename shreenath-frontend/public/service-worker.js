@@ -158,3 +158,14 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+self.addEventListener("push", event => {
+  event.waitUntil(self.registration.showNotification("Shrinath Cycle Store", {
+    body: "Your order has an update. Open My Orders for details.",
+    tag: "order-update",
+  }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/orders"));
+});

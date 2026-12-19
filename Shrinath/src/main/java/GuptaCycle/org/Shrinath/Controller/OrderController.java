@@ -72,7 +72,7 @@ public class OrderController {
 
     @GetMapping("/user/{userId}")
     public ResponseEntity<?> getOrdersByUser(@PathVariable Long userId) {
-        if (!currentUserId().equals(userId) && !isCurrentUserAdmin()) {
+        if (!currentUserId().equals(userId) && (!isCurrentUserAdmin() || !orderService.supportCanView(userId))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You can only view your own orders.");
         }
         return ResponseEntity.ok(orderService.getOrdersByUser(userId));
@@ -82,7 +82,8 @@ public class OrderController {
     public ResponseEntity<?> getOrderById(@PathVariable Long orderId) {
         try {
             Order order = orderService.getOrderById(orderId);
-            if (!currentUserId().equals(order.getUserId()) && !isCurrentUserAdmin()) {
+            if (!currentUserId().equals(order.getUserId()) && (!isCurrentUserAdmin() ||
+                    (orderService.isTerminal(order) && !orderService.supportCanView(order.getUserId())))) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You can only view your own order.");
             }
             return ResponseEntity.ok(order);
@@ -256,7 +257,8 @@ public class OrderController {
     public ResponseEntity<?> downloadInvoice(@PathVariable Long orderId) {
         try {
             Order order = orderService.getOrderById(orderId);
-            if (!currentUserId().equals(order.getUserId()) && !isCurrentUserAdmin()) {
+            if (!currentUserId().equals(order.getUserId()) && (!isCurrentUserAdmin() ||
+                    (orderService.isTerminal(order) && !orderService.supportCanView(order.getUserId())))) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You can only download your own invoice.");
             }
             byte[] pdf = invoiceService.generateInvoice(order);

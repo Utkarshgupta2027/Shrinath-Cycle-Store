@@ -54,6 +54,11 @@ public class EmailService {
      * SMTP (port 465/587) is blocked by Render free tier — HTTP API on port 443 is not.
      * NOT @Async so failures propagate back to the caller.
      */
+    public void sendLoginCode(String email, String code, String purpose) {
+        sendViaBrevoApi(email, "Shrinath Cycle Store verification",
+                "Your code to " + purpose + " is " + code + ". It expires in 5 minutes. Do not share it.");
+    }
+
     public void sendRegistrationOtpEmail(String toEmail, String otp) {
         String subject = "Verify Your Email \u2014 Shrinath Cycle Store";
         String text =

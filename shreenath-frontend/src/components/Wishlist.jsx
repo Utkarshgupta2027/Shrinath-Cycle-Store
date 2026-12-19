@@ -1,3 +1,5 @@
+import { canPersonalize } from "../utils/preferences";
+import { translate } from "../utils/language";
 import useListRequest from "../api/useListRequest";
 import apiFetch from "../api/apiFetch";
 import React, { useMemo, useState, useContext } from "react";
@@ -30,7 +32,7 @@ export default function Wishlist() {
   const { items: wishlist, setItems: setWishlist, status, retry } =
     useListRequest(userId ? `${API_BASE}/wishlist/${userId}` : null);
   const { items: recommendedProducts, status: recommendationStatus, retry: retryRecommendations } =
-    useListRequest(userId ? `${API_BASE}/products` : null);
+    useListRequest(userId && canPersonalize() ? `${API_BASE}/products` : null);
   const [message, setMessage] = useState("");
   const [actionLoading, setActionLoading] = useState("");
   const [priceAlerts, setPriceAlerts] = useState([]);
@@ -193,10 +195,10 @@ export default function Wishlist() {
       <div className="wishlist-page">
         <div className="wishlist-empty-state standalone">
           <FaHeart className="empty-icon" />
-          <h1>My Wishlist</h1>
+          <h1>{translate("My Wishlist")}</h1>
           <h2>Please login to view your wishlist</h2>
           <button className="wishlist-login-btn" onClick={() => navigate("/login")}>
-            Login
+            {translate("Login")}
           </button>
         </div>
       </div>
@@ -215,17 +217,17 @@ export default function Wishlist() {
     <div className="wishlist-page">
       <div className="wishlist-container">
         <button className="back-link" onClick={() => navigate("/")}>
-          <FaArrowLeft /> Continue Shopping
+          <FaArrowLeft /> {translate("Continue Shopping")}
         </button>
 
         <header className="wishlist-header">
           <div>
             <span className="wishlist-eyebrow">Saved favourites</span>
-            <h1>My Wishlist</h1>
+            <h1>{translate("My Wishlist")}</h1>
             {status === "success" && <p>{wishlist.length} saved {wishlist.length === 1 ? "product" : "products"} ready for your next ride.</p>}
           </div>
           <button className="share-wishlist-btn" onClick={handleShareWishlist} disabled={wishlist.length === 0}>
-            <FaShareAlt /> Share Wishlist
+            <FaShareAlt /> {translate("Share Wishlist")}
           </button>
         </header>
 
@@ -233,21 +235,21 @@ export default function Wishlist() {
 
         {status === "error" ? (
           <div className="wishlist-error" role="alert">
-            Unable to load your wishlist. <button type="button" onClick={retry}>Retry</button>
+            Unable to load your wishlist. <button type="button" onClick={retry}>{translate("Retry")}</button>
           </div>
         ) : wishlist.length === 0 ? (
           <div className="wishlist-empty-state">
             <FaHeart className="empty-icon" />
-            <h2>Your wishlist is empty</h2>
+            <h2>{translate("Your wishlist is empty")}</h2>
             <p>Save items you love by clicking the heart icon on any product.</p>
             <button className="wishlist-browse-btn" onClick={() => navigate("/")}>
-              Continue Shopping
+              {translate("Continue Shopping")}
             </button>
           </div>
         ) : (
           <section className="wishlist-panel">
             <div className="wishlist-section-title">
-              <h2>Saved Products</h2>
+              <h2>{translate("Saved Products")}</h2>
               <span>Current price, rating, stock, and quick actions</span>
             </div>
 
@@ -311,7 +313,7 @@ export default function Wishlist() {
                         onClick={() => handleAddToCart(item)}
                         disabled={actionLoading === `cart-${item.productId}` || stock.tone === "out"}
                       >
-                        <FaShoppingCart /> {actionLoading === `cart-${item.productId}` ? "Adding..." : "Add to Cart"}
+                        <FaShoppingCart /> {actionLoading === `cart-${item.productId}` ? "Adding..." : translate("Add to Cart")}
                       </button>
 
                       <button
@@ -319,7 +321,7 @@ export default function Wishlist() {
                         onClick={() => handleBuyNow(item)}
                         disabled={actionLoading === `buy-${item.productId}` || stock.tone === "out"}
                       >
-                        Buy Now
+                        {translate("Buy Now")}
                       </button>
 
                       <button
@@ -327,7 +329,7 @@ export default function Wishlist() {
                         onClick={() => handleMoveToCart(item)}
                         disabled={actionLoading === `move-${item.productId}` || stock.tone === "out"}
                       >
-                        Move to Cart
+                        {translate("Move to Cart")}
                       </button>
 
                       <button
@@ -335,7 +337,7 @@ export default function Wishlist() {
                         onClick={() => handleRemove(item.productId)}
                         disabled={actionLoading === `remove-${item.productId}`}
                       >
-                        <FaTrash /> Remove
+                        <FaTrash /> {translate("Remove")}
                       </button>
                     </div>
                   </article>
@@ -345,9 +347,9 @@ export default function Wishlist() {
           </section>
         )}
 
-        <section className="wishlist-recommendations">
+        {canPersonalize() && <section className="wishlist-recommendations">
           <div className="wishlist-section-title">
-            <h2>Similar Products</h2>
+            <h2>{translate("Similar Products")}</h2>
             <span>Recommended products you may also like</span>
           </div>
 
@@ -355,7 +357,7 @@ export default function Wishlist() {
             <p className="recommendation-empty" role="status">Loading recommendations...</p>
           ) : recommendationStatus === "error" ? (
             <div className="wishlist-error" role="alert">
-              Unable to load recommendations. <button type="button" onClick={retryRecommendations}>Retry</button>
+              Unable to load recommendations. <button type="button" onClick={retryRecommendations}>{translate("Retry")}</button>
             </div>
           ) : recommendedToShow.length > 0 ? (
             <div className="recommendation-grid">
@@ -377,7 +379,7 @@ export default function Wishlist() {
           ) : (
             <p className="recommendation-empty">Recommendations will appear once products are available.</p>
           )}
-        </section>
+        </section>}
       </div>
     </div>
   );
