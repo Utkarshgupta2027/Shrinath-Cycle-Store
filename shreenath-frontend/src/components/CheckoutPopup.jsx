@@ -465,16 +465,17 @@ function CheckoutPopup() {
           <div className="checkout-left">
             {/* ── Login / Guest ── */}
             <section className="checkout-section-card">
-              <div className="section-title"><FaShieldAlt className="section-icon" /><h2>Login / Guest Checkout</h2></div>
-              <div className="checkout-mode-row">
-                <button className={userId ? "active" : ""} onClick={() => !userId && navigate("/login")}>{userId ? "Signed in" : "Sign in"}</button>
-                {!userId && <span>Guest checkout</span>}
-              </div>
+              <div className="section-title"><FaShieldAlt className="section-icon" /><h2>{userId ? "Account checkout" : "Guest checkout"}</h2></div>
               <p className="checkout-note">
                 {userId
                   ? `Checking out as ${user?.name || user?.username || "customer"}. One-click checkout is available for saved addresses.`
-                  : "Continue as a guest with delivery details and Cash on Delivery. Guest orders are not linked to an account."}
+                  : "No login required. Enter your delivery details and choose Place COD Order to pay on delivery."}
               </p>
+              {!userId && (
+                <div className="checkout-mode-row">
+                  <button onClick={() => navigate("/login")}>Sign in to pay online</button>
+                </div>
+              )}
               {userId && (
                 <button className="one-click-btn" onClick={oneClickCheckout} disabled={placing || cartItems.length === 0}>
                   One-click Checkout

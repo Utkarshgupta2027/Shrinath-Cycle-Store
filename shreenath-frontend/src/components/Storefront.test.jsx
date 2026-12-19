@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import AppContext from "../Context/Context";
 import apiFetch from "../api/apiFetch";
 import CheckoutPopup from "./CheckoutPopup";
+import Cart from "./Cart";
 import MakePayment from "./MakePayment";
 
 let mockState;
@@ -13,6 +14,7 @@ jest.mock("react-router-dom", () => ({
   Link: ({ children }) => <span>{children}</span>,
 }), { virtual: true });
 jest.mock("../api/apiFetch", () => jest.fn());
+jest.mock("../api/axiosInstance", () => ({}));
 jest.mock("../utils/analytics", () => ({ trackOrderPlaced: jest.fn() }));
 jest.mock("../utils/googleAnalytics", () => ({ gaTrackPurchase: jest.fn(), gaTrackCheckoutStart: jest.fn() }));
 
@@ -32,10 +34,16 @@ beforeEach(() => {
 
 afterEach(() => { delete window.Razorpay; });
 
-test("guest COD posts the guest order and shows the server amount due", async () => {
+test("guest can go from cart to COD confirmation without signing in", async () => {
   const clearCart = jest.fn();
+  const guest = { user: null, cart, clearCart };
+  const { rerender } = render(<AppContext.Provider value={guest}><Cart /></AppContext.Provider>);
+  fireEvent.click(screen.getByRole("button", { name: "Checkout as Guest (COD)" }));
+  expect(mockNavigate).toHaveBeenCalledWith("/checkout", expect.anything());
+  expect(apiFetch).not.toHaveBeenCalled();
+  mockState = mockNavigate.mock.calls[0][1].state;
   apiFetch.mockResolvedValueOnce(ok({ id: 55, totalAmount: 525 }));
-  render(<AppContext.Provider value={{ cart, clearCart }}><CheckoutPopup /></AppContext.Provider>);
+  rerender(<AppContext.Provider value={guest}><CheckoutPopup /></AppContext.Provider>);
   for (const [label, value] of [["Receiver name", "Test"], ["Phone", "9000012345"], ["Address line", "Main Road"],
     ["City", "City"], ["State", "State"], [/Pincode/, "123456"]]) {
     fireEvent.change(screen.getByPlaceholderText(label), { target: { value } });
@@ -45,6 +53,11 @@ test("guest COD posts the guest order and shows the server amount due", async ()
   expect(screen.getByText("Due on delivery")).toBeTruthy();
   expect(screen.getByText(/525/)).toBeTruthy();
   expect(apiFetch.mock.calls[0][0]).toMatch(/orders\/guest$/);
+  const payload = JSON.parse(apiFetch.mock.calls[0][1].body);
+  expect(payload).not.toHaveProperty("userId");
+  expect(payload.paymentMethod).toBe("cod");
+  expect(payload.items).toEqual([{ productId: 3, quantity: 1 }]);
+  expect(mockNavigate).toHaveBeenCalledTimes(1);
   expect(clearCart).toHaveBeenCalledTimes(1);
 });
 

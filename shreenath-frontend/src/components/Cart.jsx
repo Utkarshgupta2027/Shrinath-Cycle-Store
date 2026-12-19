@@ -356,7 +356,7 @@ const Cart = () => {
                 </div>
 
                 <button className="checkout-btn" onClick={handleCheckoutClick} disabled={!canCheckout}>
-                  Proceed to Checkout
+                  {userId ? "Proceed to Checkout" : "Checkout as Guest (COD)"}
                 </button>
                 <button className="continue-btn" onClick={() => navigate("/")}>
                   Continue Shopping

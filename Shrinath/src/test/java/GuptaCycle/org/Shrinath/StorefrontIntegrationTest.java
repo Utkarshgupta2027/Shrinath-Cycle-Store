@@ -100,6 +100,29 @@ class StorefrontIntegrationTest {
     }
 
     @Test
+    void guestCheckoutAcceptsAnonymousCodOnly() throws Exception {
+        var guest = new java.util.HashMap<>(order("cod"));
+        guest.put("userId", Long.valueOf(uid));
+        guest.put("couponCode", "");
+        guest.put("deliveryOption", "standard");
+        guest.put("deliveryCharges", 0);
+        guest.put("address", "Guest, 9000012345, Market Road, Test City, Test State, 123456 | Delivery: Standard Delivery | Payment: Cash on Delivery (COD)");
+        mvc.perform(post("/api/orders/guest").contentType("application/json")
+                .accept("application/json").content(mapper.writeValueAsBytes(guest)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.userId").doesNotExist())
+                .andExpect(jsonPath("$.paymentMethod").value("COD"))
+                .andExpect(jsonPath("$.paymentStatus").value("PENDING"));
+        mvc.perform(post("/api/orders/guest").contentType("application/json")
+                .content(mapper.writeValueAsBytes(order("razorpay"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/orders").contentType("application/json")
+                .content(mapper.writeValueAsBytes(order("cod"))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void codAndOrderHistory() throws Exception {
         mvc.perform(get("/api/shipping/check-pincode").param("pincode","123456")).andExpect(status().isOk());
         mvc.perform(json(post("/api/orders"), order("cod"))).andExpect(status().isCreated())
