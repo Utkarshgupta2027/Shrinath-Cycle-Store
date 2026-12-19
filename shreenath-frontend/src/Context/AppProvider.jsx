@@ -73,7 +73,8 @@ const AppProvider = ({ children }) => {
         if (data?.items) {
           const normalized = data.items.map(item => ({
             ...item.product,
-            stockQuantity: item.product?.quantity ?? 0,
+            variant: item.variant ?? undefined,
+            stockQuantity: item.variant ? item.product.variants?.[item.variant] ?? 0 : item.product?.quantity ?? 0,
             quantity: item.quantity,
             cartItemId: item.id
           }));
@@ -131,6 +132,7 @@ const AppProvider = ({ children }) => {
           const params = new URLSearchParams({
             userId: String(userId),
             productId: String(item.id),
+            ...(item.variant && { variant: item.variant }),
             quantity: String(item.quantity)
           });
           const response = await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
@@ -203,6 +205,7 @@ const AppProvider = ({ children }) => {
         const params = new URLSearchParams({
           userId: String(user.id),
           productId: String(product.id),
+          ...(product.variant && { variant: product.variant }),
           quantity: String(quantity)
         });
         const response = await apiFetch(`${API_BASE_URL}/api/cart/add?${params}`, {
@@ -222,11 +225,12 @@ const AppProvider = ({ children }) => {
     } else {
       // Guest add — store explicit fields so Cart.jsx can always read them correctly
       const guestItems = getGuestCart();
-      const exists = guestItems.find(item => item.id === product.id);
+      const exists = guestItems.find(item => item.id === product.id && item.variant === product.variant);
       let updated;
+      if ((exists?.quantity || 0) + quantity > product.quantity) throw new Error("Insufficient stock");
       if (exists) {
         updated = guestItems.map(item =>
-          item.id === product.id ? { ...item, quantity: item.quantity + quantity } : item
+          item.id === product.id && item.variant === product.variant ? { ...item, quantity: item.quantity + quantity } : item
         );
       } else {
         // Explicitly save all fields Cart.jsx needs
@@ -247,11 +251,12 @@ const AppProvider = ({ children }) => {
     }
   };
 
-  const updateQuantity = async (productId, quantity) => {
+  const updateQuantity = async (productId, quantity, variant) => {
     if (user?.id) {
       try {
         const params = new URLSearchParams({
           userId: String(user.id),
+          ...(variant && { variant }),
           productId: String(productId),
           quantity: String(quantity)
         });
@@ -273,10 +278,10 @@ const AppProvider = ({ children }) => {
       const guestItems = getGuestCart();
       let updated;
       if (quantity <= 0) {
-        updated = guestItems.filter(item => item.id !== productId);
+        updated = guestItems.filter(item => item.id !== productId || item.variant !== variant);
       } else {
         updated = guestItems.map(item =>
-          item.id === productId ? { ...item, quantity } : item
+          item.id === productId && item.variant === variant ? { ...item, quantity } : item
         );
       }
       saveGuestCart(updated);
@@ -287,11 +292,12 @@ const AppProvider = ({ children }) => {
     }
   };
 
-  const removeFromCart = async (productId) => {
+  const removeFromCart = async (productId, variant) => {
     if (user?.id) {
       try {
         const params = new URLSearchParams({
           userId: String(user.id),
+          ...(variant && { variant }),
           productId: String(productId)
         });
         const response = await apiFetch(`${API_BASE_URL}/api/cart/remove?${params}`, {
@@ -310,7 +316,7 @@ const AppProvider = ({ children }) => {
       }
     } else {
       const guestItems = getGuestCart();
-      const updated = guestItems.filter(item => item.id !== productId);
+      const updated = guestItems.filter(item => item.id !== productId || item.variant !== variant);
       saveGuestCart(updated);
       const normalized = getGuestCart();
       setCart(normalized);

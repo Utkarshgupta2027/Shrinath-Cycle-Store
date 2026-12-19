@@ -13,6 +13,7 @@ public class WishlistProductDTO {
     private String category;
     private boolean available;
     private int quantity;
+    @lombok.Getter private boolean requiresVariant;
     private double averageRating;
     private long reviewCount;
 
@@ -24,7 +25,7 @@ public class WishlistProductDTO {
                               String brand,
                               String category,
                               boolean available,
-                              int quantity,
+                              int quantity, boolean requiresVariant,
                               double averageRating,
                               long reviewCount) {
         this.wishlistId = wishlistId;
@@ -36,6 +37,7 @@ public class WishlistProductDTO {
         this.category = category;
         this.available = available;
         this.quantity = quantity;
+        this.requiresVariant = requiresVariant;
         this.averageRating = averageRating;
         this.reviewCount = reviewCount;
     }

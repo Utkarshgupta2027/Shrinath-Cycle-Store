@@ -134,12 +134,12 @@ const Cart = () => {
     return { label: "In stock", tone: "in", detail: "Ready for dispatch" };
   };
 
-  const handleQuantityChange = async (productId, nextQuantity) => {
+  const handleQuantityChange = async (productId, nextQuantity, variant) => {
     if (nextQuantity < 1) return;
 
     try {
       setLoadingAction(`qty-${productId}`);
-      const success = await updateQuantity(productId, nextQuantity);
+      const success = await updateQuantity(productId, nextQuantity, variant);
       if (!success) {
         setMessage("Could not update quantity. Check if stock is available.");
       }
@@ -151,10 +151,10 @@ const Cart = () => {
     }
   };
 
-  const handleRemoveFromCart = async (productId) => {
+  const handleRemoveFromCart = async (productId, variant) => {
     try {
       setLoadingAction(`remove-${productId}`);
-      const success = await removeFromCart(productId);
+      const success = await removeFromCart(productId, variant);
       if (success) {
         setMessage("Item removed from cart.");
       } else {
@@ -252,7 +252,7 @@ const Cart = () => {
                   const lineTotal = (Number(item.price) || 0) * (Number(item.quantity) || 0);
 
                   return (
-                    <li key={item.id} className="cart-item">
+                    <li key={item.id + ":" + (item.variant || "")} className="cart-item">
                       <Link to={`/product/${item.id}`} className="cart-item-image-wrapper">
                         <img
                           src={`${API_BASE}/product/${item.id}/image`}
@@ -266,7 +266,7 @@ const Cart = () => {
 
                       <div className="cart-item-details">
                         <span className="item-brand">{item.brand || item.category || "Shreenath Select"}</span>
-                        <Link to={`/product/${item.id}`} className="item-name">{item.name}</Link>
+                        <Link to={`/product/${item.id}`} className="item-name">{item.name} {item.variant}</Link>
                         <div className="item-meta-row">
                           <span className="item-price">Price: {formatMoney(item.price)}</span>
                           <span className={`stock-pill stock-${stock.tone}`}>{stock.label}</span>
@@ -279,7 +279,7 @@ const Cart = () => {
                         <div className="quantity-controls" aria-label={`Quantity selector for ${item.name}`}>
                           <button
                             className="qty-btn"
-                            onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
+                            onClick={() => handleQuantityChange(item.id, item.quantity - 1, item.variant)}
                             disabled={item.quantity <= 1 || loadingAction === `qty-${item.id}`}
                           >
                             <FaMinus />
@@ -287,8 +287,8 @@ const Cart = () => {
                           <span className="qty-value">{item.quantity}</span>
                           <button
                             className="qty-btn"
-                            onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
-                            disabled={loadingAction === `qty-${item.id}`}
+                            onClick={() => handleQuantityChange(item.id, item.quantity + 1, item.variant)}
+                            disabled={item.quantity >= item.stockQuantity || loadingAction === `qty-${item.id}`}
                           >
                             <FaPlus />
                           </button>
@@ -303,7 +303,7 @@ const Cart = () => {
                           <button className="move-btn" onClick={() => handleMoveToWishlist(item)} disabled={loadingAction === `wishlist-${item.id}`}>
                             <FaHeart /> {translate("Move to Wishlist")}
                           </button>
-                          <button className="remove-btn" onClick={() => handleRemoveFromCart(item.id)} disabled={loadingAction === `remove-${item.id}`}>
+                          <button className="remove-btn" onClick={() => handleRemoveFromCart(item.id, item.variant)} disabled={loadingAction === `remove-${item.id}`}>
                             <FaTrash /> {translate("Remove")}
                           </button>
                         </div>

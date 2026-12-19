@@ -139,6 +139,31 @@ class StorefrontIntegrationTest {
     }
 
     @Test
+    void variantsHaveSeparateCartLinesAndStock() throws Exception {
+        var bike = products.findById(pid).orElseThrow();
+        bike.getVariants().put("Red / M", 1);
+        bike.getVariants().put("Blue / L", 3);
+        bike.syncStock();
+        products.saveAndFlush(bike);
+        for (String variant : List.of("Red / M", "Blue / L")) {
+            mvc.perform(post("/api/cart/add").header("Authorization", auth).param("userId", uid)
+                    .param("productId", pid.toString()).param("quantity", "1").param("variant", variant))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/cart/users/" + uid).header("Authorization", auth).accept("application/json"))
+                .andExpect(jsonPath("$.items.length()").value(2));
+        var request = new java.util.HashMap<>(order("cod"));
+        request.put("items", List.of(Map.of("productId", pid, "variant", "Red / M", "quantity", 1)));
+        mvc.perform(json(post("/api/orders"), request)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].variant").value("Red / M"));
+        var saved = products.findById(pid).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(3, saved.getQuantity());
+        org.junit.jupiter.api.Assertions.assertEquals(0, saved.stockFor("Red / M"));
+        org.junit.jupiter.api.Assertions.assertEquals(3, saved.stockFor("Blue / L"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> saved.stockFor(null));
+    }
+
+    @Test
     void catalogWishlistAndCart() throws Exception {
         mvc.perform(get("/api/products/search").param("brand", "Atlas,hero").param("category", "Kids,City")
                 .param("q", "Rider").accept("application/json")).andExpect(status().isOk())

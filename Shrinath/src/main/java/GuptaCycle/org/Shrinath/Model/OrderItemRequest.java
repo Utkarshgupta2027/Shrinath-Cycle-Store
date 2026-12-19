@@ -9,4 +9,5 @@ public class OrderItemRequest {
     private String name;
     private double price;
     private int quantity;
+    private String variant;
 }

@@ -93,11 +93,14 @@ public class OrderService {
                     Product product = productRepo.findById(Math.toIntExact(i.getProductId()))
                             .orElseThrow(() -> new IllegalArgumentException("Product not found: " + i.getProductId()));
                     int quantity = Math.max(i.getQuantity(), 1);
-                    if (!product.isAvailable() || product.getQuantity() < quantity) {
+                    if (!product.isAvailable() || product.stockFor(i.getVariant()) < quantity) {
                         throw new IllegalArgumentException("Product is out of stock or insufficient: " + product.getName());
                     }
 
                     int newQuantity = product.getQuantity() - quantity;
+                    if (i.getVariant() != null) {
+                        product.getVariants().compute(i.getVariant(), (key, stock) -> stock - quantity);
+                    }
                     product.setQuantity(newQuantity);
                     if (newQuantity == 0) {
                         product.setAvailable(false);
@@ -106,7 +109,8 @@ public class OrderService {
 
                     OrderItem item = new OrderItem();
                     item.setProductId(product.getId().longValue());
-                    item.setName(product.getName());
+                    item.setVariant(i.getVariant());
+                    item.setName(product.getName() + (i.getVariant() == null ? "" : " (" + i.getVariant() + ")"));
                     item.setPrice(product.getPrice() == null ? 0.0 : product.getPrice().doubleValue());
                     item.setQuantity(quantity);
                     item.setCategory(product.getCategory()); // stored for GST invoice
@@ -282,7 +286,12 @@ public class OrderService {
         if (order.getItems() != null) {
             for (OrderItem item : order.getItems()) {
                 productRepo.findById(Math.toIntExact(item.getProductId())).ifPresent(product -> {
-                    product.setQuantity(product.getQuantity() + item.getQuantity());
+                    if (item.getVariant() != null && !product.getVariants().isEmpty()) {
+                        product.getVariants().merge(item.getVariant(), item.getQuantity(), Math::addExact);
+                    } else if (!product.getVariants().isEmpty()) {
+                        throw new IllegalArgumentException("Cannot restore unassigned stock to a variant");
+                    }
+                    product.setQuantity(Math.addExact(product.getQuantity(), item.getQuantity()));
                     if (!product.isAvailable() && product.getQuantity() > 0) {
                         product.setAvailable(true);
                     }

@@ -109,6 +109,10 @@ export default function Wishlist() {
     }
 
     try {
+      if (item.requiresVariant || Object.keys(item.variants || {}).length) {
+        navigate("/product/" + (item.productId ?? item.id));
+        return false;
+      }
       const productObj = {
         id: item.productId,
         name: item.name,

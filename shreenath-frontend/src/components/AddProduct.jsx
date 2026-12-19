@@ -1,3 +1,4 @@
+import VariantEditor, { totalStock, variantMap } from "./VariantEditor";
 import React, { useState } from "react";
 import { API_BASE_URL } from "../config";
 import axios from "../api/axiosInstance";
@@ -28,6 +29,7 @@ const AddProduct = () => {
   const user = getStoredUser();
   const isAdmin = isAdminUser(user);
 
+  const [rows, setRows] = useState([]);
   const [product, setProduct] = useState({
     name: "",
     brand: "",
@@ -74,11 +76,13 @@ const AddProduct = () => {
       return;
     }
 
-    if (!product.name || !product.price || !product.quantity) {
+    if (!product.name || !product.price || (!rows.length && !product.quantity)) {
       showError("Please fill name, price and quantity.");
       return;
     }
 
+    const variants = variantMap(rows);
+    if (!variants) return setErrorMessage("Enter a unique name for each variant.");
     if (!image) {
       showError("Please upload a product image.");
       return;
@@ -94,7 +98,8 @@ const AddProduct = () => {
       const backendProduct = {
         ...product,
         price: product.price?.toString() ?? "0",
-        quantity: Number(product.quantity) || 0,
+        variants,
+        quantity: rows.length ? totalStock(rows) : Number(product.quantity) || 0,
         available: Boolean(product.available),
         releaseDate: product.releaseDate
           ? formatDateDdMmYyyy(product.releaseDate)
@@ -113,6 +118,7 @@ const AddProduct = () => {
       });
 
       showSuccess("Product added successfully.");
+      setRows([]);
       setProduct({
         name: "",
         brand: "",
@@ -246,10 +252,12 @@ const AddProduct = () => {
                 type="number"
                 className="form-control"
                 name="quantity"
-                value={product.quantity}
+                readOnly={rows.length > 0}
+                value={rows.length ? totalStock(rows) : product.quantity}
                 onChange={handleChange}
               />
             </div>
+            <VariantEditor rows={rows} onChange={setRows} />
 
             <div className="col-md-4">
               <label className="form-label"><h6>Release Date</h6></label>

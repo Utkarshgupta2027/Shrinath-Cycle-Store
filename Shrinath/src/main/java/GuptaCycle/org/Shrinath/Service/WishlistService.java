@@ -68,7 +68,7 @@ public class WishlistService {
                     product.getBrand(),
                     product.getCategory(),
                     product.isAvailable(),
-                    product.getQuantity(),
+                    product.getQuantity(), !product.getVariants().isEmpty(),
                     averageRating == null ? 0 : Math.round(averageRating * 10.0) / 10.0,
                     reviewCount
             );

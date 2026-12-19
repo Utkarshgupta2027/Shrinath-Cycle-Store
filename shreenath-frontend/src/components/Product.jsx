@@ -29,7 +29,7 @@ import {
   FaQuestionCircle,
   FaRegHeart,
   FaRegStar,
-  FaRulerCombined,
+
   FaShareAlt,
   FaShieldAlt,
   FaShoppingCart,
@@ -45,8 +45,8 @@ import {
 import normalCycle from "../assets/images/normal.webp";
 import accessoriesImage from "../assets/images/accesories.png";
 
-const COLOR_OPTIONS = ["Matte Black", "Racing Red", "Ocean Blue"];
-const SIZE_OPTIONS = ["S", "M", "L"];
+
+
 const PINCODE_PATTERN = /^[1-9][0-9]{5}$/;
 
 const getImageUrl = (productId) => `${API_BASE_URL}/api/product/${productId}/image`;
@@ -98,8 +98,8 @@ const Product = () => {
   const [reviewStatus, setReviewStatus] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
   const [activeImage, setActiveImage] = useState("");
-  const [selectedColor, setSelectedColor] = useState(COLOR_OPTIONS[0]);
-  const [selectedSize, setSelectedSize] = useState(SIZE_OPTIONS[1]);
+
+
   const [pincode, setPincode] = useState("");
   const [deliveryMessage, setDeliveryMessage] = useState("");
   const [openFaq, setOpenFaq] = useState(0);
@@ -161,6 +161,12 @@ const Product = () => {
     }
   };
 
+  const [selection, setSelection] = useState(null);
+  const options = Object.entries(product?.variants || {});
+  const variant = selection?.id === product?.id && options.some(([label]) => label === selection?.label)
+    ? selection?.label : options.find(([, count]) => count > 0)?.[0] ?? options[0]?.[0];
+  const stock = variant ? product.variants[variant] : product?.quantity;
+
   const handleAddToCart = async (selectedProduct, shouldCheckout = false) => {
     if (!selectedProduct.available || selectedProduct.quantity <= 0) {
       setActionMessage("This product is currently out of stock.");
@@ -168,7 +174,7 @@ const Product = () => {
     }
 
     try {
-      const success = await addToCart(selectedProduct, 1);
+      const success = await addToCart({ ...selectedProduct, variant, quantity: stock }, 1);
       if (success) {
         // GA4: add to cart event
         gaTrackAddToCart(selectedProduct, 1);
@@ -332,11 +338,11 @@ const Product = () => {
   const listPrice = currentPrice ? Math.round(currentPrice * 1.15) : 0;
   const savings = Math.max(listPrice - currentPrice, 0);
   const savingsPercent = listPrice > 0 ? Math.round((savings / listPrice) * 100) : 0;
-  const stockStatus = !product?.available || product?.quantity <= 0
+  const stockStatus = !product?.available || stock <= 0
     ? { label: "Out of stock", tone: "out", detail: "Currently unavailable for purchase" }
-    : product.quantity <= 5
-      ? { label: "Low stock", tone: "low", detail: `Only ${product.quantity} left in stock` }
-      : { label: "In stock", tone: "in", detail: `${product.quantity} units ready to order` };
+    : stock <= 5
+      ? { label: "Low stock", tone: "low", detail: `Only ${stock} left in stock` }
+      : { label: "In stock", tone: "in", detail: `${stock} units ready to order` };
   // Build gallery: primary image first, then any extra gallery images from the DB
   const galleryImages = [
     { src: getImageUrl(product.id), label: "Main" },
@@ -439,39 +445,23 @@ const Product = () => {
               <div className="offer-card"><FaCreditCard /><span>No-cost EMI and UPI payment support</span></div>
             </div>
 
-            <div className="variant-section">
-              <div>
-                <h3>{translate("Color")}</h3>
-                <div className="chip-row">
-                  {COLOR_OPTIONS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      className={`variant-chip${selectedColor === color ? " active" : ""}`}
-                      onClick={() => setSelectedColor(color)}
-                    >
-                      {color}
-                    </button>
-                  ))}
+            {options.length > 0 && (
+              <div className="variant-section">
+                <div>
+                  <h3>Color / Size</h3>
+                  <div className="chip-row">
+                    {options.map(([label, count]) => (
+                      <button key={label} type="button" disabled={!count}
+                        aria-pressed={variant === label}
+                        className={variant === label ? "variant-chip active" : "variant-chip"}
+                        onClick={() => setSelection({ id: product.id, label })}>
+                        {label}{!count && " (Sold out)"}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div>
-                <h3>Size / Fit Guide</h3>
-                <div className="chip-row">
-                  {SIZE_OPTIONS.map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      className={`variant-chip${selectedSize === size ? " active" : ""}`}
-                      onClick={() => setSelectedSize(size)}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-                <p className="fit-note"><FaRulerCombined /> S: 4'8"-5'3", M: 5'3"-5'8", L: 5'8"+</p>
-              </div>
-            </div>
+            )}
 
             <div className={`detail-stock-status detail-stock-${stockStatus.tone}`}>
               <span className="detail-stock-label">{stockStatus.label}</span>

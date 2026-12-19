@@ -108,6 +108,7 @@ public class ProductService {
     }
 
     public Product addProduct(Product product, MultipartFile imgFile, List<MultipartFile> extraImages) throws IOException {
+        product.syncStock();
         if (product.getQuantity() < 0) {
             throw new IllegalArgumentException("Quantity cannot be negative.");
         }
@@ -133,6 +134,7 @@ public class ProductService {
 
         Product existing = optional.get();
 
+        newProduct.syncStock();
         if (newProduct.getQuantity() < 0) {
             throw new IllegalArgumentException("Quantity cannot be negative.");
         }
@@ -148,6 +150,8 @@ public class ProductService {
         existing.setCategory(newProduct.getCategory());
         existing.setReleaseDate(newProduct.getReleaseDate());
         existing.setAvailable(newProduct.isAvailable());
+        existing.getVariants().clear();
+        existing.getVariants().putAll(newProduct.getVariants());
         existing.setQuantity(newProduct.getQuantity());
 
         // Update primary image if provided
@@ -288,6 +292,7 @@ public class ProductService {
                 product.getReleaseDate(),
                 product.isAvailable(),
                 product.getQuantity(),
+                product.getVariants(),
                 product.getImgName(),
                 product.getImgType(),
                 Math.round(averageRating * 10.0) / 10.0,

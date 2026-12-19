@@ -25,6 +25,7 @@ public class ProductResponse {
 
     private boolean available;
     private int quantity;
+    private java.util.Map<String, Integer> variants;
     private String imgName;
     private String imgType;
     private double averageRating;

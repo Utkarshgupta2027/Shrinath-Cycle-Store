@@ -12,6 +12,8 @@ public class CartItem {
     private Long id;
 
     private int quantity;
+    @lombok.Getter @lombok.Setter
+    private String variant;
 
     @ManyToOne
     @JoinColumn(name = "cart_id", nullable = false)

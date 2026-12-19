@@ -1,3 +1,4 @@
+import VariantEditor, { totalStock, variantMap } from "./VariantEditor";
 import { useState, useEffect } from "react";
 import { API_BASE_URL } from "../config";
 import { useParams, useNavigate } from "react-router-dom";
@@ -66,6 +67,7 @@ const UpdateProduct = () => {
   const [previewUrl, setPreviewUrl] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [rows, setRows] = useState([]);
   const [updateProduct, setUpdateProduct] = useState({
     id: null,
     name: "",
@@ -89,6 +91,7 @@ const UpdateProduct = () => {
         const response = await axios.get(`${API_BASE_URL}/api/product/${id}`);
         const product = response.data;
 
+        setRows(Object.entries(product.variants || {}));
         setUpdateProduct({
           id: product.id,
           name: product.name || "",
@@ -121,6 +124,8 @@ const UpdateProduct = () => {
     }
 
     setErrorMessage("");
+    const variants = variantMap(rows);
+    if (!variants) return setErrorMessage("Enter a unique name for each variant.");
     const form = new FormData();
 
     if (image) {
@@ -135,7 +140,8 @@ const UpdateProduct = () => {
       price: updateProduct.price?.toString() ?? "0",
       category: updateProduct.category,
       releaseDate: formatDateDdMmYyyy(updateProduct.releaseDate),
-      quantity: Number(updateProduct.stockQuantity) || 0,
+      variants,
+      quantity: rows.length ? totalStock(rows) : Number(updateProduct.stockQuantity) || 0,
       available: updateProduct.productAvailable,
     };
 
@@ -288,10 +294,12 @@ const UpdateProduct = () => {
                 <input
                   type="number"
                   name="stockQuantity"
-                  value={updateProduct.stockQuantity}
+                  readOnly={rows.length > 0}
+                  value={rows.length ? totalStock(rows) : updateProduct.stockQuantity}
                   onChange={handleChange}
                 />
               </div>
+              <VariantEditor rows={rows} onChange={setRows} />
 
               <div className="form-group full">
                 <label>Product Image</label>

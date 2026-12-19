@@ -36,7 +36,7 @@ afterEach(() => { delete window.Razorpay; });
 
 test("guest can go from cart to COD confirmation without signing in", async () => {
   const clearCart = jest.fn();
-  const guest = { user: null, cart, clearCart };
+  const guest = { user: null, cart: [{ ...cart[0], variant: "Red / M" }], clearCart };
   const { rerender } = render(<AppContext.Provider value={guest}><Cart /></AppContext.Provider>);
   fireEvent.click(screen.getByRole("button", { name: "Checkout as Guest (COD)" }));
   expect(mockNavigate).toHaveBeenCalledWith("/checkout", expect.anything());
@@ -56,7 +56,7 @@ test("guest can go from cart to COD confirmation without signing in", async () =
   const payload = JSON.parse(apiFetch.mock.calls[0][1].body);
   expect(payload).not.toHaveProperty("userId");
   expect(payload.paymentMethod).toBe("cod");
-  expect(payload.items).toEqual([{ productId: 3, quantity: 1 }]);
+  expect(payload.items).toEqual([{ productId: 3, variant: "Red / M", quantity: 1 }]);
   expect(mockNavigate).toHaveBeenCalledTimes(1);
   expect(clearCart).toHaveBeenCalledTimes(1);
 });

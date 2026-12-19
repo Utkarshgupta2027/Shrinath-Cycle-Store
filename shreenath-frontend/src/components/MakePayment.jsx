@@ -107,7 +107,7 @@ export default function MakePayment() {
             <div className="payment-card">
               <h2>Order summary</h2>
               {items.map(item => (
-                <p key={item.productId || item.id}>{item.name} × {item.quantity} — {money(item.price * item.quantity)}</p>
+                <p key={(item.productId || item.id) + ":" + (item.variant || "")}>{item.name} {!payment?.order?.items && item.variant} × {item.quantity} — {money(item.price * item.quantity)}</p>
               ))}
               {summary.couponCode && <p>Coupon applied — {summary.couponCode}</p>}
               {summary.discountAmount > 0 && <p>Discount — -{money(summary.discountAmount)}</p>}

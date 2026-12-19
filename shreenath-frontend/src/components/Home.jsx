@@ -291,6 +291,7 @@ function Home() {
 
   const handleAddToCart = async (e, product) => {
     e.preventDefault();
+    if (Object.keys(product.variants || {}).length) return navigate("/product/" + product.id);
     setLoadingCart(product.id);
     try {
       const success = await addToCart(product, 1);

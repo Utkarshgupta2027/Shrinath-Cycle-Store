@@ -41,10 +41,11 @@ public class CartController {
     public ResponseEntity<?> addToCart(
             @RequestParam Long userId,
             @RequestParam Long productId,
-            @RequestParam int quantity) {
+            @RequestParam int quantity,
+            @RequestParam(required = false) String variant) {
         try {
             requireOwnUser(userId);
-            return ResponseEntity.ok(cartService.addToCart(userId, productId, quantity));
+            return ResponseEntity.ok(cartService.addToCart(userId, productId, quantity, variant));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         }
@@ -54,10 +55,11 @@ public class CartController {
     public ResponseEntity<?> updateQuantity(
             @RequestParam Long userId,
             @RequestParam Long productId,
-            @RequestParam int quantity) {
+            @RequestParam int quantity,
+            @RequestParam(required = false) String variant) {
         try {
             requireOwnUser(userId);
-            return ResponseEntity.ok(cartService.updateQuantity(userId, productId, quantity));
+            return ResponseEntity.ok(cartService.updateQuantity(userId, productId, quantity, variant));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         }
@@ -66,10 +68,11 @@ public class CartController {
     @DeleteMapping("/remove")
     public ResponseEntity<?> removeItem(
             @RequestParam Long userId,
-            @RequestParam Long productId) {
+            @RequestParam Long productId,
+            @RequestParam(required = false) String variant) {
         try {
             requireOwnUser(userId);
-            return ResponseEntity.ok(cartService.removeItem(userId, productId));
+            return ResponseEntity.ok(cartService.removeItem(userId, productId, variant));
         } catch (RuntimeException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
         }
@@ -78,10 +81,11 @@ public class CartController {
     @PostMapping("/move-to-wishlist")
     public ResponseEntity<?> moveToWishlist(
             @RequestParam Long userId,
-            @RequestParam Long productId) {
+            @RequestParam Long productId,
+            @RequestParam(required = false) String variant) {
         try {
             requireOwnUser(userId);
-            return ResponseEntity.ok(cartService.moveItemToWishlist(userId, productId));
+            return ResponseEntity.ok(cartService.moveItemToWishlist(userId, productId, variant));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         } catch (RuntimeException ex) {

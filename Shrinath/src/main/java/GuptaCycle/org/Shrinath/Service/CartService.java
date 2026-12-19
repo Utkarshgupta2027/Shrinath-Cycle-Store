@@ -56,7 +56,7 @@ public class CartService {
                 });
     }
 
-    public Cart addToCart(Long userId, Long productId, int quantity) {
+    public Cart addToCart(Long userId, Long productId, int quantity, String variant) {
         validateIdentifiers(userId, productId);
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantity must be at least 1.");
@@ -66,31 +66,33 @@ public class CartService {
         Product product = productRepo.findById(productId.intValue())
                 .orElseThrow(() -> new RuntimeException("Product not found"));
 
-        if (!product.isAvailable() || product.getQuantity() <= 0) {
+        if (!product.isAvailable() || product.stockFor(variant) <= 0) {
             throw new IllegalStateException("This product is currently out of stock.");
         }
 
         CartItem item = cart.getItems().stream()
-                .filter(existingItem -> existingItem.getProduct().getId().equals(productId.intValue()))
+                .filter(existingItem -> existingItem.getProduct().getId().equals(productId.intValue())
+                    && java.util.Objects.equals(existingItem.getVariant(), variant))
                 .findFirst()
                 .orElse(null);
 
         if (item != null) {
-            int updatedQuantity = item.getQuantity() + quantity;
-            if (updatedQuantity > product.getQuantity()) {
+            int updatedQuantity = Math.addExact(item.getQuantity(), quantity);
+            if (updatedQuantity > product.stockFor(variant)) {
                 throw new IllegalArgumentException("Requested quantity exceeds available stock.");
             }
 
             item.setQuantity(updatedQuantity);
             cartItemRepository.save(item);
         } else {
-            if (quantity > product.getQuantity()) {
+            if (quantity > product.stockFor(variant)) {
                 throw new IllegalArgumentException("Requested quantity exceeds available stock.");
             }
 
             CartItem newItem = new CartItem();
             newItem.setCart(cart);
             newItem.setProduct(product);
+            newItem.setVariant(variant);
             newItem.setQuantity(quantity);
 
             cart.getItems().add(newItem);
@@ -102,23 +104,24 @@ public class CartService {
         return cartRepository.save(cart);
     }
 
-    public Cart updateQuantity(Long userId, Long productId, int quantity) {
+    public Cart updateQuantity(Long userId, Long productId, int quantity, String variant) {
         validateIdentifiers(userId, productId);
 
         if (quantity <= 0) {
-            return removeItem(userId, productId);
+            return removeItem(userId, productId, variant);
         }
 
         Cart cart = getCartByUserId(userId);
         Product product = productRepo.findById(productId.intValue())
                 .orElseThrow(() -> new RuntimeException("Product not found"));
 
-        if (quantity > product.getQuantity()) {
+        if (quantity > product.stockFor(variant)) {
             throw new IllegalArgumentException("Requested quantity exceeds available stock.");
         }
 
         for (CartItem item : cart.getItems()) {
-            if (item.getProduct().getId().equals(productId.intValue())) {
+            if (item.getProduct().getId().equals(productId.intValue())
+                    && java.util.Objects.equals(item.getVariant(), variant)) {
                 item.setQuantity(quantity);
                 cartItemRepository.save(item);
                 cart.setUpdatedAt(java.time.LocalDateTime.now());
@@ -130,14 +133,15 @@ public class CartService {
         throw new RuntimeException("Product not found in cart");
     }
 
-    public Cart removeItem(Long userId, Long productId) {
+    public Cart removeItem(Long userId, Long productId, String variant) {
         validateIdentifiers(userId, productId);
 
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Cart not found"));
 
         CartItem itemToRemove = cart.getItems().stream()
-                .filter(item -> item.getProduct().getId().equals(productId.intValue()))
+                .filter(item -> item.getProduct().getId().equals(productId.intValue())
+                    && java.util.Objects.equals(item.getVariant(), variant))
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException("Product not found in cart"));
 
@@ -153,6 +157,7 @@ public class CartService {
         Cart cart = getCartByUserId(order.getUserId());
         for (var purchased : order.getItems()) {
             cart.getItems().removeIf(item -> {
+                if (!java.util.Objects.equals(item.getVariant(), purchased.getVariant())) return false;
                 if (!purchased.getProductId().equals(item.getProduct().getId().longValue())) return false;
                 int remaining = item.getQuantity() - purchased.getQuantity();
                 if (remaining <= 0) return true;
@@ -178,10 +183,10 @@ public class CartService {
         return cartRepository.save(cart);
     }
 
-    public Cart moveItemToWishlist(Long userId, Long productId) {
+    public Cart moveItemToWishlist(Long userId, Long productId, String variant) {
         validateIdentifiers(userId, productId);
         wishlistService.addToWishlist(userId, productId);
-        return removeItem(userId, productId);
+        return removeItem(userId, productId, variant);
     }
 
     public CartSummaryResponse getCartSummary(Long userId, String couponCode) {
